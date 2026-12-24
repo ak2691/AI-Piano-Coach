@@ -1,0 +1,10 @@
+# Personal notes, kept on this computer only
+docs/portfolio.md
+private/
+
+# Secrets
+.env
+.env.*
+
+# Piano recordings
+recordings/
