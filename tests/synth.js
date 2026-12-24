@@ -23,6 +23,9 @@
     const o = Object.assign({
       sampleRate: 48000, beat: 0.5, held: 0.9, level: 0.15, noise: 0.0008, echo: 0.35,
       echoSeconds: 0.4, jitter: 0.012, seed: 1, tune: FRERE_JACQUES,
+      knocks: 0,        // size of the thump when a key is hit
+      clicks: 0,        // size of background taps, one every second, like a clock
+      tone: () => 1,    // how loud the room makes each pitch
     }, opts);
     const rnd = random(o.seed);
     const sr = o.sampleRate;
@@ -32,9 +35,10 @@
     let t = 0.6;
     o.tune.forEach(([midi, len], i) => {
       const start = t + (rnd() - 0.5) * 2 * o.jitter;
-      const base = typeof o.level === 'function' ? o.level(i / (o.tune.length - 1)) : o.level;
-      const level = base * (0.92 + 0.16 * rnd());
-      const off = start + len * o.beat * o.held;
+      const base = typeof o.level === 'function' ? o.level(i / (o.tune.length - 1), i) : o.level;
+      const level = base * (0.92 + 0.16 * rnd()) * o.tone(midi);
+      const held = typeof o.held === 'function' ? o.held(i) : o.held;
+      const off = start + len * o.beat * held;
       const f0 = 440 * Math.pow(2, (midi - 69) / 12);
       const s0 = Math.floor(start * sr);
       const s1 = Math.min(out.length, Math.floor((off + 0.4) * sr));
@@ -49,9 +53,13 @@
         const release = s / sr > off ? Math.exp(-(s / sr - off) / 0.03) : 1;
         out[s] += (v * attack * release * level) / 1.6;
       }
-      notes.push({ start, midi, held: o.held });
+      for (let s = 0; s < 0.025 * sr; s++) out[s0 + s] += (rnd() - 0.5) * 2 * o.knocks * level * Math.exp(-s / (0.006 * sr));
+      notes.push({ start, midi, held });
       t += len * o.beat;
     });
+    for (let c = 0.23; o.clicks && c < out.length / sr - 0.1; c += 1) {
+      for (let s = 0; s < 0.02 * sr; s++) out[Math.floor(c * sr) + s] += (rnd() - 0.5) * 2 * o.clicks * Math.exp(-s / (0.004 * sr));
+    }
     // Room echo: several delayed copies feeding back, dying away over echoSeconds.
     const dry = out.slice();
     for (const ms of [29.7, 37.1, 41.1, 43.7]) {

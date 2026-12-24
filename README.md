@@ -8,10 +8,12 @@ Most piano apps check whether you hit the right notes. This one listens to *how*
 
 ## Mic test page
 
-Record the same tune short, smooth, quiet, loud and getting louder, then see whether the measurements tell them apart. Takes are saved in the browser and are not uploaded.
+Record a short tune all quiet and all loud, so the page learns your range. Then play it with random loudness and touch markings, and see which notes followed them. A second view compares whole takes played in different styles. Takes are saved in the browser and are not uploaded.
 
 - `index.html` and `app.js`: the page
 - `analysis.js`: turns the sound into notes, loudness and length
+- `tune.js`: finds the tune among the sounds, makes the markings and judges the notes
+- `sheet.js`: draws the sheet music
 - `tests/`: checks using made-up piano sounds. Run them with `node --test tests/`
 
 To open it on a computer, run `python -m http.server` in this folder and go to `http://localhost:8000`.

@@ -5,8 +5,9 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 2;           // raise when results change, so saved takes are redone
+  const VERSION = 3;           // raise when results change, so saved takes are redone
   const FRAME = 2048;          // samples per spectrum
+  const PITCH_FRAME = 8192;    // longer, to separate neighbouring notes
   const HOP_SECONDS = 0.01;    // one measurement every 10 ms
   const MIN_NOTE_GAP = 0.09;   // two starts closer than this count as one
   const RELEASE_DROP_DB = 18;  // a note has stopped once it falls this far
@@ -138,37 +139,75 @@
     return starts;
   }
 
-  // Pitch from how the wave repeats. Returns a MIDI note number, or null.
-  function findPitch(samples, from, to, sampleRate) {
+  // How strongly the wave repeats, 0 to 1. Knocks and clicks score low.
+  function repeats(samples, from, to, sampleRate) {
     const n = Math.min(to, samples.length) - from;
     const minLag = Math.floor(sampleRate / 1400);
     const maxLag = Math.min(Math.floor(sampleRate / 75), Math.floor(n / 2));
-    if (maxLag <= minLag) return null;
-    const step = sampleRate > 30000 ? 2 : 1;
-    const scores = new Float32Array(maxLag + 1);
     let best = 0;
     for (let lag = minLag; lag <= maxLag; lag++) {
       let cross = 0;
       let energy = 0;
-      for (let i = from; i < from + n - lag; i += step) {
+      for (let i = from; i < from + n - lag; i += 3) {
         cross += samples[i] * samples[i + lag];
         energy += samples[i] ** 2 + samples[i + lag] ** 2;
       }
-      scores[lag] = energy ? (2 * cross) / energy : 0;
-      best = Math.max(best, scores[lag]);
+      if (energy) best = Math.max(best, (2 * cross) / energy);
     }
-    if (best < 0.5) return null;
-    for (let lag = minLag + 1; lag < maxLag; lag++) {
-      const s = scores[lag];
-      if (s >= 0.9 * best && s >= scores[lag - 1] && s >= scores[lag + 1]) {
-        const a = scores[lag - 1];
-        const c = scores[lag + 1];
-        const bend = a - 2 * s + c;
-        const exact = lag + (bend ? (0.5 * (a - c)) / bend : 0);
-        return Math.round(69 + 12 * Math.log2(sampleRate / exact / 440));
+    return best;
+  }
+
+  function spectrumAt(samples, centre) {
+    const re = new Float32Array(PITCH_FRAME);
+    const im = new Float32Array(PITCH_FRAME);
+    const start = Math.round(centre - PITCH_FRAME / 2);
+    for (let i = 0; i < PITCH_FRAME; i++) {
+      re[i] = (samples[start + i] || 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / PITCH_FRAME));
+    }
+    fft(re, im);
+    return Float32Array.from({ length: PITCH_FRAME / 2 }, (_, b) => Math.hypot(re[b], im[b]));
+  }
+
+  // Pitch from the overtones that are new since just before the note, so the
+  // last note still ringing doesn't pull the answer towards it.
+  // Returns a MIDI note number, or null when there is no clear pitch.
+  function findPitch(samples, onset, stop, sampleRate) {
+    const from = onset + Math.round(0.03 * sampleRate);
+    const to = Math.min(onset + Math.round(0.17 * sampleRate), Math.max(onset + Math.round(0.09 * sampleRate), stop));
+    if (repeats(samples, from, to, sampleRate) < 0.5) return null;
+    const after = spectrumAt(samples, onset + 0.1 * sampleRate);
+    const before = spectrumAt(samples, onset - 0.1 * sampleRate);
+    const fresh = after.map((m, b) => Math.max(0, m - before[b]) + 0.15 * m);
+    let bestScore = 0;
+    let best = null;
+    for (let midi = 36; midi <= 96; midi++) {
+      const f0 = 440 * Math.pow(2, (midi - 69) / 12);
+      let score = 0;
+      for (let h = 1; h <= 6; h++) {
+        const lo = Math.floor((f0 * h * 0.98 * PITCH_FRAME) / sampleRate);
+        const hi = Math.ceil((f0 * h * 1.02 * PITCH_FRAME) / sampleRate);
+        let peak = 0;
+        let near = 0;
+        const centre = (f0 * h * PITCH_FRAME) / sampleRate;
+        for (let b = lo; b <= hi && b < fresh.length; b++) {
+          const closeness = Math.max(0, 1 - Math.abs(b - centre) / Math.max(2, 0.03 * centre));
+          if (fresh[b] * closeness > peak) { peak = fresh[b] * closeness; near = b; }
+        }
+        if (near) score += peak * Math.pow(0.75, h - 1);
       }
+      if (score > bestScore) { bestScore = score; best = midi; }
     }
-    return null;
+    return best;
+  }
+
+  // Loudness of the note starting at frame f, and the frame where it stops.
+  // Loudness skips the first moment, which is often the knock of the key.
+  function soundOf(db, noiseDb, f, end) {
+    const loudness = median(db.slice(Math.min(f + 3, db.length - 1), f + 10));
+    const drop = Math.min(RELEASE_DROP_DB, Math.max(6, loudness - noiseDb - 5));
+    let stop = Math.min(f + 5, end);
+    while (stop < end && db[stop] > loudness - drop) stop++;
+    return { loudness, stop };
   }
 
   const noteName = (midi) => (midi === null ? '?' : NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1));
@@ -205,21 +244,14 @@
     const notes = starts.map((f, i) => {
       const next = starts[i + 1];
       const end = next === undefined ? db.length : next;
-      let peakAt = f;
-      for (let k = f; k < Math.min(f + 12, end); k++) if (db[k] > db[peakAt]) peakAt = k;
-      const peak = db[peakAt];
-      const stopLevel = Math.max(peak - RELEASE_DROP_DB, noiseDb + 5);
-      let stop = peakAt;
-      while (stop < end && db[stop] > stopLevel) stop++;
-      const from = (f + 4) * hop;
-      const to = Math.min((f + 18) * hop, Math.max(f + 9, stop) * hop);
-      const midi = findPitch(samples, from, to, sampleRate);
+      const { loudness, stop } = soundOf(db, noiseDb, f, end);
+      const midi = findPitch(samples, f * hop, stop * hop, sampleRate);
       return {
         start: f * hopSeconds,
         end: stop * hopSeconds,
         midi,
         name: noteName(midi),
-        loudness: peak,
+        loudness,
         // Share of the time until the next note that this one keeps sounding.
         length: next === undefined ? null : Math.min(1, (stop - f) / (next - f)),
       };
@@ -267,7 +299,7 @@
     return { result: clear ? 'clear' : 'unclear', difference, wobble };
   }
 
-  const api = { VERSION, analyze, compare, noteName };
+  const api = { VERSION, analyze, compare, noteName, soundOf, median, slope };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PianoAnalysis = api;
 })(typeof self !== 'undefined' ? self : this);

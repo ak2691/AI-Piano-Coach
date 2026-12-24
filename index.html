@@ -10,13 +10,13 @@
     color-scheme: light dark;
     --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
     --grid: #e7e7e7; --axis: #c2c2c2; --series: #257de0; --wash: rgba(37,125,224,.10);
-    --button: #2370cd; --stop: #c43031; --good: #006c10; --border: rgba(11,11,11,.12);
+    --button: #2370cd; --stop: #c43031; --good: #006c10; --bad: #c43031; --border: rgba(11,11,11,.12);
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
       --grid: #303030; --axis: #474747; --series: #338ced; --wash: rgba(51,140,237,.14);
-      --good: #53c556; --border: rgba(255,255,255,.14);
+      --good: #53c556; --bad: #eb6263; --border: rgba(255,255,255,.14);
     }
   }
   * { box-sizing: border-box; }
@@ -83,6 +83,21 @@
   summary { cursor: pointer; padding: 10px 0; }
   .take { border-top: 1px solid var(--grid); }
   .take:first-child { border-top: 0; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tabs button[aria-pressed=true] { border-color: var(--series); box-shadow: inset 0 0 0 1px var(--series); background: var(--wash); font-weight: 600; }
+  select { font: inherit; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+  .sheet .staff { stroke: var(--ink-2); stroke-width: 1; }
+  .sheet .stem { stroke: var(--ink); stroke-width: 1.4; }
+  .sheet .clef, .sheet .slur { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+  .sheet .slur { stroke-width: 1.6; }
+  .sheet .head, .sheet .mark { fill: var(--ink); }
+  .sheet .head.open { fill: var(--surface); stroke: var(--ink); stroke-width: 1.8; }
+  .sheet .time { fill: var(--ink); font: bold 23px Georgia, serif; }
+  .sheet .dynamic { fill: var(--ink); font: italic bold 17px Georgia, serif; text-anchor: middle; }
+  .sheet .result { text-anchor: middle; font-size: 14px; font-weight: 700; }
+  .sheet .rowname { font-size: 11px; }
+  .sheet .good { fill: var(--good); } .sheet .bad { fill: var(--bad); }
+  .plain { list-style: none; padding: 0; margin: 0; }
   #message:empty { display: none; }
   ol { margin: 0; padding-left: 1.3em; }
 </style>
@@ -91,7 +106,7 @@
 <main>
   <header>
     <h1>Piano mic test</h1>
-    <p>Can a phone hear <em>how</em> you play? Record the same easy tune in different ways and compare.</p>
+    <p>Play the tune the way it's marked, then see how closely you followed the loudness and touch.</p>
   </header>
 
   <details class="card" id="how">
@@ -99,14 +114,30 @@
     <ol>
       <li>Put the phone near the piano and leave it in that spot.</li>
       <li>Keep the piano's volume the same for every take.</li>
-      <li>Play one note at a time, with one hand and no pedal.</li>
-      <li>Record each style twice. Wait a second before you play and after you finish.</li>
+      <li>Record the whole tune <strong>all quiet</strong>, then <strong>all loud</strong>. This teaches the page your range. Do it again if the phone moves.</li>
+      <li>Then play the <strong>marked tune</strong>, one note at a time, with no pedal.</li>
     </ol>
-    <p class="muted" style="margin-top:8px">Easy tune: C D E C, C D E C, E F G, E F G (Frère Jacques).</p>
+    <p class="muted" style="margin-top:8px"><b>pp</b> is very quiet, <b>mf</b> is medium, <b>ff</b> is very loud. Each lasts until the next one. A dot means short. A curved line means smooth, with no gaps between those notes.</p>
+    <p class="muted" style="margin-top:8px">Tune: C D E C, C D E C, E F G, E F G (Frère Jacques).</p>
   </details>
 
+  <div class="tabs" role="group" aria-label="Choose a test">
+    <button type="button" id="tab-marked">Marked tune</button>
+    <button type="button" id="tab-styles">Compare styles</button>
+  </div>
+
+  <section class="stack" id="music">
+    <div class="card" id="sheet"></div>
+    <div class="row">
+      <button type="button" id="new-marks">New markings</button>
+      <label class="row"><span class="muted">Change</span>
+        <select id="changing"><option value="bars">every bar</option><option value="notes">within bars</option></select>
+      </label>
+    </div>
+  </section>
+
   <section class="stack" aria-label="Record">
-    <fieldset id="styles"><legend>How will you play it?</legend><div class="styles"></div></fieldset>
+    <fieldset id="styles"><legend>What will you play?</legend><div class="styles"></div></fieldset>
     <button id="record" type="button">Record</button>
     <div class="meter" aria-hidden="true"><i id="level"></i></div>
     <p id="status" class="muted" role="status">Recordings stay on this phone.</p>
@@ -115,7 +146,7 @@
 
   <section id="latest" hidden><h2>This take</h2><div class="card stack" id="take"></div></section>
 
-  <section>
+  <section id="compare">
     <h2>Can it hear the difference?</h2>
     <div class="stack" id="checks"></div>
   </section>
@@ -127,6 +158,8 @@
   </section>
 </main>
 <script src="analysis.js"></script>
+<script src="tune.js"></script>
+<script src="sheet.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

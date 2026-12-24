@@ -2,13 +2,20 @@
 (function () {
   'use strict';
   const { VERSION, analyze, compare } = window.PianoAnalysis;
+  const { TUNE, match, makeMarks, loudnessRange, judge } = window.PianoTune;
+  const Sheet = window.PianoSheet;
   const $ = (id) => document.getElementById(id);
   const MAX_SECONDS = 60;
 
   const STYLES = {
     normal: 'Normal', short: 'Short, bouncy', smooth: 'Smooth',
-    quiet: 'All quiet', loud: 'All loud', growing: 'Getting louder',
+    quiet: 'All quiet', loud: 'All loud', growing: 'Getting louder', marked: 'Marked tune',
   };
+  const VIEWS = {
+    marked: ['quiet', 'loud', 'marked'],
+    styles: ['normal', 'short', 'smooth', 'quiet', 'loud', 'growing'],
+  };
+  const CHECK_LASTS = 3 * 60 * 60 * 1000;   // the phone has probably moved after this
   const percent = (x) => `${Math.round(x * 100)}%`;
   const signedDb = (x) => `${x > 0 ? '+' : ''}${x.toFixed(1)} dB`;
 
@@ -26,6 +33,8 @@
 
   let takes = [];
   let shownId = null;
+  let view = 'marked';
+  let marks = null;
   let recorder = null;
   let starting = false;
 
@@ -142,9 +151,10 @@
   }
 
   const chosenStyle = () => document.querySelector('input[name=style]:checked').value;
+  const choose = (style) => { document.querySelector(`input[value=${style}]`).checked = true; };
 
   function lockStyles(locked) {
-    document.querySelectorAll('input[name=style]').forEach((i) => { i.disabled = locked; });
+    document.querySelectorAll('input[name=style], #new-marks, #changing, .tabs button, #list button').forEach((i) => { i.disabled = locked; });
   }
 
   async function begin() {
@@ -198,9 +208,13 @@
         id: Date.now(), style: rec.style, sampleRate, pcm, autoVolume: rec.autoVolume,
         version: VERSION, result: analyze(samples, sampleRate),
       };
+      if (take.style === 'marked') take.marks = marks;
+      take.matched = match(take.result);
       takes.push(take);
       shownId = take.id;
       say('Saved on this phone.');
+      // Move on to the next step once this one worked.
+      if (view === 'marked' && take.matched) chooseStep();
       render();
       try {
         await store.run('readwrite', (s) => s.put(take));
@@ -324,11 +338,23 @@
   }
 
   // ---- Page sections ----
-  // Takes where too little was heard would only confuse the comparison.
-  const usable = () => takes.filter((t) => t.result.notes.length >= 3);
+  // Takes where the tune wasn't recognised would only confuse the results.
+  const usable = () => takes.filter((t) => t.matched);
+
+  // The take of a style nearest to a given time, if it is recent enough to count.
+  function latest(style, time = Date.now()) {
+    const away = (t) => Math.abs(time - t.id);
+    return usable().filter((t) => t.style === style && away(t) < CHECK_LASTS).sort((a, b) => away(a) - away(b))[0];
+  }
+  const chooseStep = () => choose(!latest('quiet') ? 'quiet' : !latest('loud') ? 'loud' : 'marked');
+  function rangeFor(time) {
+    const quiet = latest('quiet', time);
+    const loud = latest('loud', time);
+    return quiet && loud ? loudnessRange(quiet.matched, loud.matched) : null;
+  }
 
   function evaluate(check) {
-    const of = (style) => usable().filter((t) => t.style === style).map((t) => check.value(t.result.summary));
+    const of = (style) => usable().filter((t) => t.style === style).map((t) => check.value(t.matched.summary));
     const verdict = compare(of(check.low), of(check.high), check.minimum);
     const rows = check.rows.map((style) => ({ style, values: of(style) }));
     if (check.fromLowest) {
@@ -361,26 +387,97 @@
     const take = takes.find((t) => t.id === shownId);
     $('latest').hidden = !take;
     if (!take) return;
-    const { result } = take;
-    const s = result.summary;
+    const { result, matched } = take;
+    const s = matched ? matched.summary : result.summary;
     const fact = (name, value) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: value }));
     const readout = el('p', { className: 'muted readout' });
-    const rows = result.notes.map((n, i) => el('tr', {}, ...[
+    // Once the tune is recognised, show its notes and leave out the extra sounds.
+    const notes = matched
+      ? matched.notes.filter(Boolean).map((n) => ({ ...n, name: Sheet.NAMES[n.midi] + (n.wrong ? '?' : '') }))
+      : result.notes;
+    const rows = notes.map((n, i) => el('tr', {}, ...[
       `${i + 1}. ${n.name}`, `${n.start.toFixed(2)} s`, `${(n.loudness - result.noiseDb).toFixed(0)} dB`,
       n.length === null ? 'last note' : percent(n.length),
     ].map((textContent) => el('td', { textContent }))));
     $('take').replaceChildren(
       el('h3', { textContent: STYLES[take.style] }),
+      ...(matched ? [] : [el('p', { textContent: '⚠ This didn\'t sound like the whole tune, so it isn\'t counted. Try again.' })]),
       ...result.warnings.map((w) => el('p', { textContent: `⚠ ${w}` })),
-      el('dl', { className: 'facts' },
-        fact('Notes heard', s.noteCount),
+      ...(matched && take.marks ? markedResult(take) : []),
+      take.marks ? '' : el('dl', { className: 'facts' },
+        fact('Tune notes', matched ? `${matched.found} of ${TUNE.length}` : 'n/a'),
         fact('Filled', s.length === null ? 'n/a' : percent(s.length)),
         fact('First to last', s.growth === null ? 'n/a' : signedDb(s.growth))),
-      el('p', { className: 'muted', textContent: 'Loudness in dB above the room noise. Bars show when each note was sounding.' }),
-      takeChart(result, readout), readout,
+      el('p', { className: 'muted', textContent: 'Loudness in dB above the room noise. Bars show when each note was sounding.' +
+        (matched && matched.extra ? ` Ignored ${matched.extra} other sound${matched.extra > 1 ? 's' : ''}.` : '') }),
+      takeChart({ ...result, notes }, readout), readout,
       el('details', {}, el('summary', { textContent: 'Every note' }),
         el('table', {}, el('thead', {}, el('tr', {}, ...['Note', 'Start', 'Loudness', 'Filled'].map((textContent) => el('th', { textContent })))),
           el('tbody', {}, ...rows))));
+  }
+
+  function markedResult(take) {
+    const range = rangeFor(take.id);
+    const judged = judge(take.matched, take.marks, range);
+    const { loud, touch } = judged;
+    const score = (name, c) => el('div', {}, el('dt', { textContent: name }),
+      el('dd', { textContent: c.judged ? `${c.ok} of ${c.judged}` : 'n/a' }));
+    const out = [
+      el('dl', { className: 'facts' },
+        score('Right notes', { ok: judged.right, judged: TUNE.length }), score('Loudness', loud), score('Touch', touch)),
+      Sheet.draw(take.marks, judged),
+    ];
+    if (!range) out.push(el('p', { textContent: 'Record “All quiet” and “All loud” to get loudness results for this take.' }));
+    const lines = differences(judged, take.marks);
+    if (lines.length) out.push(el('ul', { className: 'plain' }, ...lines.map((textContent) => el('li', { textContent }))));
+    else if (loud.judged && touch.judged) out.push(el('p', { textContent: 'Everything it could judge matched the markings.' }));
+    if (loud.unsure + touch.unsure) {
+      out.push(el('p', { className: 'muted', textContent: '? means it couldn\'t tell, so that note isn\'t counted.' }));
+    }
+    return out;
+  }
+
+  // What didn't match, in words, one line per bar and problem.
+  function differences(judged, takeMarks) {
+    const lines = [];
+    for (const bar of [1, 2, 3, 4]) {
+      const found = new Map();
+      judged.notes.forEach((n, i) => {
+        if (TUNE[i].bar !== bar) return;
+        const add = (text) => found.set(text, [...(found.get(text) || []), Sheet.NAMES[TUNE[i].midi]]);
+        if (n.missed) add('not heard');
+        else if (n.wrong) add('sounded like a different note');
+        else {
+          for (const key of ['loud', 'touch']) {
+            const { result } = n[key];
+            if (!['ok', 'unsure', 'skip'].includes(result)) add(`marked ${Sheet.WORDS[takeMarks[i][key]]}, but ${result}`);
+          }
+        }
+      });
+      found.forEach((names, text) => lines.push(`Bar ${bar}, ${names.join(' ')}: ${text}`));
+    }
+    return lines;
+  }
+
+  function renderMusic() {
+    $('music').hidden = view !== 'marked';
+    $('compare').hidden = view !== 'styles';
+    $('tab-marked').setAttribute('aria-pressed', view === 'marked');
+    $('tab-styles').setAttribute('aria-pressed', view === 'styles');
+    $('sheet').replaceChildren(Sheet.draw(marks));
+  }
+
+  function newMarks() {
+    marks = makeMarks($('changing').value);
+    try { localStorage.setItem('marks', JSON.stringify({ marks, changing: $('changing').value })); } catch (e) { /* not kept */ }
+    renderMusic();
+  }
+
+  function setView(next) {
+    view = next;
+    drawStyles();
+    if (view === 'marked') chooseStep();
+    render();
   }
 
   function renderList() {
@@ -389,7 +486,7 @@
     $('list').replaceChildren(...[...takes].reverse().map((take) => {
       const time = new Date(take.id).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       return el('details', { className: 'take' },
-        el('summary', { textContent: `${STYLES[take.style]}, ${time}, ${take.result.summary.noteCount} notes` }),
+        el('summary', { textContent: `${STYLES[take.style]}, ${time}, ${take.matched ? `${take.matched.found} of ${TUNE.length} notes` : 'tune not recognised'}` }),
         el('div', { className: 'row', style: 'padding-bottom:12px' },
           button('Show', () => { shownId = take.id; renderTake(); $('latest').scrollIntoView({ behavior: 'smooth' }); }),
           button('Listen', () => listen(take)),
@@ -406,13 +503,15 @@
   }
 
   function renderStyles() {
-    for (const style in STYLES) {
+    for (const style of VIEWS[view]) {
       const n = usable().filter((t) => t.style === style).length;
-      document.querySelector(`input[value=${style}] + span small`).textContent = n >= 2 ? `✓ ${n}` : `${n} of 2`;
+      document.querySelector(`input[value=${style}] + span small`).textContent = view === 'styles'
+        ? (n >= 2 ? `✓ ${n}` : `${n} of 2`)
+        : style === 'marked' ? '' : latest(style) ? '✓' : 'to do';
     }
   }
 
-  function render() { renderStyles(); renderTake(); renderChecks(); renderList(); }
+  function render() { renderMusic(); renderStyles(); renderTake(); renderChecks(); renderList(); }
 
   function report() {
     const lines = ['Piano mic test', navigator.userAgent, ''];
@@ -422,20 +521,41 @@
         (verdict.difference === null ? '' : `, apart ${check.format(verdict.difference)}, repeats vary ${check.format(verdict.wobble)}`));
     }
     for (const t of takes) {
-      const { summary: s, notes, noiseDb, warnings } = t.result;
+      const { notes, noiseDb, warnings } = t.result;
+      const s = t.matched ? t.matched.summary : t.result.summary;
       const auto = t.autoVolume === undefined ? 'unknown' : t.autoVolume ? 'on' : 'off';
-      lines.push('', `${STYLES[t.style]}: ${s.noteCount} notes, room ${noiseDb.toFixed(1)} dB, automatic volume ${auto}`,
+      lines.push('', `${STYLES[t.style]}: ${notes.length} sounds, ${t.matched ? `${t.matched.found} of ${TUNE.length} tune notes, beat ${t.matched.beat.toFixed(2)} s` : 'tune not recognised'}, room ${noiseDb.toFixed(1)} dB, automatic volume ${auto}`,
         s.loudness === null ? 'loudness n/a' : `loudness ${s.loudness.toFixed(1)} dB, growth ${s.growth === null ? 'n/a' : signedDb(s.growth)}, filled ${s.length === null ? 'n/a' : percent(s.length)}`,
         notes.map((n) => `${n.name}@${n.start.toFixed(2)} ${n.loudness.toFixed(0)}dB ${n.length === null ? '-' : percent(n.length)}`).join(' | '),
         ...warnings);
+      if (t.matched) {
+        lines.push('Tune: ' + t.matched.notes.map((n) => (n ? `${Sheet.NAMES[n.midi]}${n.wrong ? '(wrong)' : ''} ${n.loudness.toFixed(0)}dB ${percent(n.length)}` : 'missed')).join(' | '));
+        if (t.marks) {
+          const j = judge(t.matched, t.marks, rangeFor(t.id));
+          const outcome = (n) => (n.missed ? 'missed' : n.wrong ? 'wrong' : `${n.loud.result}, ${n.touch.result}`);
+          lines.push('Marked: ' + t.marks.map((m, i) => `${m.loud} ${m.touch} [${outcome(j.notes[i])}]`).join(' | '));
+        }
+      }
     }
     return lines.join('\n');
   }
 
   // ---- Start ----
-  document.querySelector('.styles').append(...Object.entries(STYLES).map(([value, name], i) => el('label', {},
-    el('input', { type: 'radio', name: 'style', value, checked: i === 0 }),
-    el('span', {}, name, el('small', {})))));
+  function drawStyles() {
+    document.querySelector('.styles').replaceChildren(...VIEWS[view].map((value, i) => el('label', {},
+      el('input', { type: 'radio', name: 'style', value, checked: i === 0 }),
+      el('span', {}, (view === 'marked' ? `${i + 1}. ` : '') + STYLES[value], el('small', {})))));
+  }
+  drawStyles();
+  try {
+    const kept = JSON.parse(localStorage.getItem('marks'));
+    if (kept && kept.marks.length === TUNE.length) { marks = kept.marks; $('changing').value = kept.changing; }
+  } catch (e) { /* start with new ones */ }
+  if (!marks) newMarks();
+  $('new-marks').onclick = newMarks;
+  $('changing').onchange = newMarks;
+  $('tab-marked').onclick = () => setView('marked');
+  $('tab-styles').onclick = () => setView('styles');
   $('record').onclick = () => { if (recorder) finish(); else if (!starting) begin(); };
   $('copy').onclick = async () => {
     try {
@@ -452,9 +572,10 @@
         t.result = analyze(Float32Array.from(t.pcm, (v) => v / 32767), t.sampleRate);
         t.version = VERSION;
       }
+      t.matched = match(t.result);
     }
     takes = saved.concat(takes);
     $('how').open = !takes.length;
-    render();
+    if (recorder || starting) render(); else setView(view);
   }).catch(() => problem('This browser can\'t save takes, so they will be lost when you close the page.'));
 })();

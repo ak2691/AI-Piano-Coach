@@ -293,6 +293,17 @@ Don't claim the app replaces a teacher. It can't see posture or tension. The hon
    **To watch for:** the phone may adjust its own recording volume, which would hide loud and quiet. Ask the browser to turn that off, and check with the all-quiet and all-loud takes.
 
    **Running it:** one small web page that records and shows the charts, opened on the phone from GitHub Pages. Recordings stay on the phone unless saved elsewhere. No AI, accounts or database. Built 2026-12-24 and tested only with made-up piano sounds, not a real piano or iPhone. With those, short and smooth differ clearly, but normal and smooth can look the same because the last bit of each note blends into the next.
+
+   **First real result (2026-12-24, an iPhone and the author's piano, one full take per style):** all 14 notes were heard in all six full takes, along with 3 to 15 extra sounds from knocks, a clock and notes counted twice. After matching to the tune, short notes filled about 43% of the time to the next note against 100% for smooth, loud was about 11 dB above quiet, and "getting louder" rose about 12 dB against a 2 dB drop for normal. Promising, but not proof.
+
+   **Next step, built 2026-12-24:** the page knows the tune and ignores sounds that don't fit it. It puts random markings on the tune (pp, mf or ff, and staccato or legato) and shows which notes followed them.
+
+   - The player records the tune all quiet and all loud first. That is the loudness check, and each pitch gets its own range because the room and phone favor some pitches.
+   - Results are counts, such as "Loudness: 10 of 14". Notes it can't judge are shown as "?" and not counted.
+   - Starting limits, to tune with real takes: staccato fills at most 60% of the time to the next note, legato at least 75%. On the player's own quiet-to-loud range, pp is the bottom 35%, ff is the top 35%, and mf is anything between 15% and 85%.
+   - Only three loudness levels for now. Six would be too close together to trust from a phone.
+   - Tested only with made-up sounds so far.
+
 1. Record and save performances
 2. Match one short piece to its score
 3. Measure articulation, dynamics and voicing, with planted-problem tests
