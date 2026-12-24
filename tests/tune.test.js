@@ -82,6 +82,59 @@ test('stays quiet about loudness without a usable loudness check', () => {
   assert.strictEqual(judge(matched, marks, flat).loud.judged, 0);
 });
 
+const contrast = TUNE.map((t) => ({ loud: ['ff', 'mf', 'pp', 'ff'][t.bar - 1], touch: t.bar === 1 ? 'legato' : 'staccato', group: t.bar }));
+
+test('a take that is louder overall than the loudness check still passes', () => {
+  const m = listen({ seed: 6, level: (_, i) => 2 * LEVEL[contrast[i].loud], held: (i) => (contrast[i].touch === 'staccato' ? 0.3 : 1.03) }).matched;
+  const r = judge(m, contrast, range);
+  assert.ok(r.shift > 3, String(r.shift));
+  assert.ok(r.loud.ok >= 13, JSON.stringify(r.loud));
+});
+
+test('ignoring the loudness markings does not pass', () => {
+  for (const level of [LEVEL.pp, LEVEL.mf, LEVEL.ff]) {
+    const r = judge(listen({ seed: 7, level, held: 0.5 }).matched, contrast, range);
+    assert.ok(r.loud.ok <= 9, JSON.stringify(r.loud));
+  }
+});
+
+// Hand-made results, for faults seen in real takes.
+const byHand = (sounds, fall = 100) => {
+  const db = new Array(1800).fill(-75);
+  sounds.forEach(([start, loudness, , held]) => {
+    for (let f = 0; f < 100; f++) {
+      const level = f < held * 100 ? loudness : loudness - (f - held * 100) * fall / 100;
+      db[Math.round(start * 100) + f] = Math.max(-75, level);
+    }
+  });
+  return match({ seconds: 18, noiseDb: -75, curve: { step: 0.01, db },
+    notes: sounds.map(([start, loudness, midi]) => ({ start, loudness, midi })) });
+};
+
+test('a note heard in two parts is measured from its loud start', () => {
+  const sounds = TUNE.map((t) => [1 + t.at, -40, t.midi, 0.4]);
+  const parts = sounds.flatMap((s, i) => (i > 10 ? [[s[0], s[1], null, 0.4], [s[0] + 0.12, -55, s[2], 0], [s[0] + 0.45, -62, s[2], 0]] : [s]));
+  const m = byHand(sounds);
+  const db = new Array(1800).fill(-75);
+  sounds.forEach(([start]) => { for (let f = 0; f < 40; f++) db[Math.round(start * 100) + f] = -40; });
+  const split = match({ seconds: 18, noiseDb: -75, curve: { step: 0.01, db }, notes: parts.map(([start, loudness, midi]) => ({ start, loudness, midi })) });
+  assert.deepStrictEqual(split.notes.map((n) => n.start), m.notes.map((n) => n.start));
+  assert.ok(split.notes.every((n) => n.loudness === -40));
+});
+
+test('a low thump on a tune note does not make it missed or wrong', () => {
+  const m = byHand(TUNE.map((t, i) => [1 + t.at, -40, i === 9 ? 40 : t.midi, 0.4]));
+  assert.strictEqual(m.found, 14);
+  assert.ok(!m.notes[9].wrong);
+});
+
+test('a smooth note that dies away is unsure, but one let go early is too short', () => {
+  const smooth = TUNE.map((t) => ({ loud: 'ff', touch: 'legato', group: t.bar }));
+  const touch = (fall) => judge(byHand(TUNE.map((t) => [1 + t.at, -40, t.midi, 0.2]), fall), smooth, null).notes[1].touch.result;
+  assert.strictEqual(touch(45), 'unsure');
+  assert.strictEqual(touch(300), 'too short');
+});
+
 test('random markings always include both extremes and both touches', () => {
   for (let s = 1; s < 60; s++) {
     for (const changing of ['bars', 'notes']) {

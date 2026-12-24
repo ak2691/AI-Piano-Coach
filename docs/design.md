@@ -300,7 +300,8 @@ Don't claim the app replaces a teacher. It can't see posture or tension. The hon
 
    - The player records the tune all quiet and all loud first. That is the loudness check, and each pitch gets its own range because the room and phone favor some pitches.
    - Results are counts, such as "Loudness: 10 of 14". Notes it can't judge are shown as "?" and not counted.
-   - Starting limits, to tune with real takes: staccato fills at most 60% of the time to the next note, legato at least 75%. On the player's own quiet-to-loud range, pp is the bottom 35%, ff is the top 35%, and mf is anything between 15% and 85%.
+   - Starting limits, to tune with real takes: staccato fills at most 60% of the time to the next note, legato at least 75%. On the player's own quiet-to-loud range, pp aims for the bottom, mf the middle and ff the top. A note can miss its target by 35% of the range or 4 dB, whichever is more, but never by more than 40% of the range.
+   - Changed after the first real marked takes (2026-12-24): one key press heard as several sounds is joined into one note. A take that is louder or quieter overall than the loudness check is evened out first, so notes are judged against each other. A smooth note that dies away by itself gets "?" instead of "too short". Limit: if most of a take is played at the wrong loudness, evening it out can blame the wrong notes.
    - Only three loudness levels for now. Six would be too close together to trust from a phone.
    - Tested only with made-up sounds so far.
 

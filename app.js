@@ -428,6 +428,9 @@
       Sheet.draw(take.marks, judged),
     ];
     if (!range) out.push(el('p', { textContent: 'Record “All quiet” and “All loud” to get loudness results for this take.' }));
+    if (Math.abs(judged.shift) >= 3) {
+      out.push(el('p', { className: 'muted', textContent: `This whole take was ${Math.abs(judged.shift).toFixed(0)} dB ${judged.shift > 0 ? 'louder' : 'quieter'} than your loudness check. That is allowed for, so the notes are compared with each other.` }));
+    }
     const lines = differences(judged, take.marks);
     if (lines.length) out.push(el('ul', { className: 'plain' }, ...lines.map((textContent) => el('li', { textContent }))));
     else if (loud.judged && touch.judged) out.push(el('p', { textContent: 'Everything it could judge matched the markings.' }));
@@ -532,8 +535,8 @@
         lines.push('Tune: ' + t.matched.notes.map((n) => (n ? `${Sheet.NAMES[n.midi]}${n.wrong ? '(wrong)' : ''} ${n.loudness.toFixed(0)}dB ${percent(n.length)}` : 'missed')).join(' | '));
         if (t.marks) {
           const j = judge(t.matched, t.marks, rangeFor(t.id));
-          const outcome = (n) => (n.missed ? 'missed' : n.wrong ? 'wrong' : `${n.loud.result}, ${n.touch.result}`);
-          lines.push('Marked: ' + t.marks.map((m, i) => `${m.loud} ${m.touch} [${outcome(j.notes[i])}]`).join(' | '));
+          const outcome = (n) => (n.missed ? 'missed' : n.wrong ? 'wrong' : `${n.loud.result}, ${n.touch.result}${n.touch.why ? ` (${n.touch.why})` : ''}`);
+          lines.push(`Whole take ${signedDb(j.shift)} from the loudness check`, 'Marked: ' + t.marks.map((m, i) => `${m.loud} ${m.touch} [${outcome(j.notes[i])}]`).join(' | '));
         }
       }
     }

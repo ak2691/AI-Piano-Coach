@@ -18,19 +18,39 @@
   const MISSING = 0.8;      // cost of a tune note nobody heard
   const EXTRA = 0.03;       // cost of a sound that isn't in the tune
   const MIN_FOUND = 10;     // fewer than this and it probably isn't the tune
+  const SAME_NOTE = 0.22;   // sounds this close together are parts of one note
+  const LOUDER_DB = 3;      // unless the later one is this much louder
+  const TAIL = 0.6;         // cost of picking the fading end of a louder sound
+  const TAIL_DB = 8;
+  const FADE_DB = 5;        // a drop smaller than this in 80 ms is a fade, not a key let go
 
   function pitchCost(want, heard) {
-    if (heard === null) return 0.5;
+    if (heard === null) return 0.4;
     const d = Math.abs(want - heard);
+    // Far below the tune is the thump of the keyboard, not a wrong key.
+    if (want - heard > 14 && ![19, 24, 28].includes(d)) return 0.4;
     if (d === 0) return 0;
     // Neighbours, octaves and the like are usually the page mishearing.
     return d === 1 || [12, 19, 24, 28].includes(d) ? 0.3 : 0.8;
   }
 
+  // One key press can be heard as two or three sounds: the knock, the note, its
+  // echo. Joins them, keeping the first start and every pitch that was heard.
+  function joinParts(notes) {
+    const out = [];
+    for (const n of notes) {
+      const last = out[out.length - 1];
+      if (last && n.start - last.start < SAME_NOTE && n.loudness < last.loudness + LOUDER_DB) last.pitches.push(n.midi);
+      else out.push({ start: n.start, loudness: n.loudness, pitches: [n.midi] });
+    }
+    return out;
+  }
+  const bestPitch = (want, h) => Math.min(...h.pitches.map((p) => pitchCost(want, p)));
+
   // Tries many speeds. At each one, finds the cheapest way through the heard
   // notes in order, allowing extra sounds and missed notes.
   function match(result) {
-    const heard = result.notes;
+    const heard = joinParts(result.notes);
     const n = TUNE.length;
     let best = { cost: Infinity };
     for (let beat = 0.25; beat < 1.7; beat *= 1.04) {
@@ -40,6 +60,9 @@
         cost.push(new Float64Array(heard.length));
         from.push(new Array(heard.length));
         for (let j = 0; j < heard.length; j++) {
+          const before = heard[j - 1];
+          const tail = before && heard[j].start - before.start < 0.7 * beat &&
+            heard[j].loudness < before.loudness - TAIL_DB ? TAIL : 0;
           let c = i * MISSING;
           let back = null;
           for (let pi = Math.max(0, i - 3); pi < i; pi++) {
@@ -52,7 +75,7 @@
               if (total < c) { c = total; back = [pi, pj]; }
             }
           }
-          cost[i][j] = c + pitchCost(TUNE[i].midi, heard[j].midi);
+          cost[i][j] = c + tail + bestPitch(TUNE[i].midi, heard[j]);
           from[i][j] = back;
           const all = cost[i][j] + (n - 1 - i) * MISSING;
           if (all < best.cost) best = { cost: all, i, j, from, beat };
@@ -63,7 +86,7 @@
     const picked = new Array(n).fill(null);
     for (let at = [best.i, best.j]; at; at = best.from[at[0]][at[1]]) picked[at[0]] = heard[at[1]];
     const found = picked.filter(Boolean).length;
-    const right = picked.filter((h, i) => h && pitchCost(TUNE[i].midi, h.midi) < 0.8).length;
+    const right = picked.filter((h, i) => h && bestPitch(TUNE[i].midi, h) < 0.8).length;
     if (found < MIN_FOUND || right < MIN_FOUND) return null;
 
     // Measure each note again, up to the next tune note, ignoring extra sounds.
@@ -79,14 +102,16 @@
       return {
         index: i, start: h.start, end: stop * step, loudness, midi: TUNE[i].midi,
         length: Math.min(1, (stop - f) / (end - f)),
-        wrong: pitchCost(TUNE[i].midi, h.midi) >= 0.8,
+        // Letting go of a key cuts the sound off. A held note dies away slowly.
+        faded: stop < end && db[Math.max(f, stop - 8)] - db[stop] < FADE_DB,
+        wrong: bestPitch(TUNE[i].midi, h) >= 0.8,
         overNoise: loudness - result.noiseDb,
       };
     });
     const kept = notes.filter(Boolean);
     const louds = kept.map((k) => k.loudness);
     return {
-      notes, found, beat: best.beat, extra: heard.length - found,
+      notes, found, beat: best.beat, extra: result.notes.length - found,
       summary: {
         length: median(kept.map((k) => k.length)),
         loudness: median(louds),
@@ -145,16 +170,40 @@
   const MIN_OVER_NOISE = 15;    // quieter than this, the end of a note is lost in the room
   const STACCATO_MOST = 0.6;
   const LEGATO_LEAST = 0.75;
-  // Where the note falls between the player's quiet (0) and loud (1).
-  const LOUD_LIMITS = { pp: [-Infinity, 0.35], mf: [0.15, 0.85], ff: [0.65, Infinity] };
+  // Where the note falls between the player's quiet (0) and loud (1). Notes can
+  // be this far from the target, and at least SLACK_DB, because nobody plays
+  // every note of a bar equally loud.
+  const TARGET = { pp: 0, mf: 0.5, ff: 1 };
+  const SLACK = 0.35;
+  const SLACK_DB = 4;
+  const MOST_SLACK = 0.4;       // any more and playing it all the same would nearly pass
+  const canCompare = ({ quiet, loud }) => loud - quiet >= MIN_RANGE_DB;
 
-  function judgeLoud(note, mark, range) {
+  // How much louder this whole take is than the loudness check, because the phone
+  // moved or the volume changed. pp and ff only mean something next to each other,
+  // so this is taken out before judging.
+  function takeShift(matched, marks, range) {
+    const off = [];
+    matched.notes.forEach((note, i) => {
+      if (!note || note.wrong || !canCompare(range[note.midi])) return;
+      const { quiet, loud } = range[note.midi];
+      off.push(note.loudness - (quiet + TARGET[marks[i].loud] * (loud - quiet)));
+    });
+    // The middle note's own value. Averaging the middle two could land between two
+    // groups of notes and excuse both.
+    off.sort((a, b) => a - b);
+    return off.length ? off[(off.length - 1) >> 1] : 0;
+  }
+
+  function judgeLoud(note, mark, range, shift) {
     if (!range) return { result: 'unsure', why: 'no loudness check' };
+    if (!canCompare(range[note.midi])) return { result: 'unsure', why: 'quiet and loud were too alike' };
     const { quiet, loud } = range[note.midi];
-    if (loud - quiet < MIN_RANGE_DB) return { result: 'unsure', why: 'quiet and loud were too alike' };
-    const place = (note.loudness - quiet) / (loud - quiet);
-    const [least, most] = LOUD_LIMITS[mark.loud];
-    return { place, result: place < least ? 'too quiet' : place > most ? 'too loud' : 'ok' };
+    const place = (note.loudness - shift - quiet) / (loud - quiet);
+    const slack = Math.min(MOST_SLACK, Math.max(SLACK, SLACK_DB / (loud - quiet)));
+    const off = place - TARGET[mark.loud];
+    const result = off > slack && mark.loud !== 'ff' ? 'too loud' : off < -slack && mark.loud !== 'pp' ? 'too quiet' : 'ok';
+    return { place, result };
   }
 
   function judgeTouch(note, mark, nextMark) {
@@ -162,15 +211,17 @@
     if (mark.touch === 'legato' && !(nextMark && nextMark.group === mark.group)) return { result: 'skip' };
     if (note.overNoise < MIN_OVER_NOISE) return { result: 'unsure', why: 'too close to the room noise' };
     if (mark.touch === 'staccato') return { result: note.length <= STACCATO_MOST ? 'ok' : 'too long' };
-    return { result: note.length >= LEGATO_LEAST ? 'ok' : 'too short' };
+    if (note.length >= LEGATO_LEAST) return { result: 'ok' };
+    return note.faded ? { result: 'unsure', why: 'the note died away by itself' } : { result: 'too short' };
   }
 
   function judge(matched, marks, range) {
+    const shift = range ? takeShift(matched, marks, range) : 0;
     const notes = marks.map((mark, i) => {
       const note = matched.notes[i];
       if (!note) return { missed: true, loud: { result: 'skip' }, touch: { result: 'skip' } };
       if (note.wrong) return { wrong: true, loud: { result: 'skip' }, touch: { result: 'skip' } };
-      return { loud: judgeLoud(note, mark, range), touch: judgeTouch(note, mark, marks[i + 1]) };
+      return { loud: judgeLoud(note, mark, range, shift), touch: judgeTouch(note, mark, marks[i + 1]) };
     });
     const count = (key) => {
       const judged = notes.map((n) => n[key].result).filter((r) => r !== 'skip');
@@ -180,7 +231,7 @@
         unsure: judged.filter((r) => r === 'unsure').length,
       };
     };
-    return { notes, right: notes.filter((n) => !n.missed && !n.wrong).length, loud: count('loud'), touch: count('touch') };
+    return { notes, shift, right: notes.filter((n) => !n.missed && !n.wrong).length, loud: count('loud'), touch: count('touch') };
   }
 
   const api = { TUNE, match, makeMarks, loudnessRange, judge };
