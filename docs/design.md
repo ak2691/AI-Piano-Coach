@@ -35,7 +35,7 @@ Learning piano without a teacher is hard, and teachers cost money. Many people l
 - After playing, show **one main tip**, with an "In depth" button for the detailed explanation and everything else.
 - **Loudness check:** before playing, the player plays a few low, middle and high notes softly, normally and loudly. Once per keyboard over USB; every session with a microphone, and again if the phone moves.
 - The author has a digital piano with USB, so exact note data (MIDI) is available.
-- No code until the design is settled.
+- No code until the design is settled, except the small mic test page described under Build order.
 
 ## Proposed
 
@@ -279,17 +279,20 @@ Don't claim the app replaces a teacher. It can't see posture or tension. The hon
 
    Proposed piece: the first 4 bars of **Frère Jacques** (C D E C, C D E C, E F G, E F G). It is traditional, needs no sheet music, and has few repeated notes, which can't be played fully connected.
 
-   Proposed takes, each played twice:
+   **Decided: the first test uses an iPhone's microphone, not USB.** The phone stays in one spot and the piano volume stays the same for every take.
+
+   Proposed takes, one hand only, each played twice:
    - normal
    - short and bouncy
    - smooth and connected
    - all quiet, then all loud
    - starting quiet and getting louder
-   - both hands, melody louder, then left hand louder
 
-   Chart note length, overlap and loudness. It works if the same way of playing looks similar twice and different ways look clearly different. If not, rethink before building more.
+   Chart when each note starts, how loud it is, and how long it rings before the next one. It works if the same way of playing looks similar twice and different ways look clearly different. If not, try a pretrained transcription model, or USB, before building more. Both hands together come after this, because separating notes played at the same time needs a pretrained model.
 
-   **Running it (proposed):** one small web page that records from the USB piano and shows the charts. Put it on GitHub Pages and open the link in Chrome or Edge on the laptop by the piano, so nothing needs installing there. Pages is free for [public repositories](https://docs.github.com/get-started/learning-about-github/githubs-products), so the code would be public. Recordings stay on the laptop unless downloaded. No AI, accounts or database.
+   **To watch for:** the phone may adjust its own recording volume, which would hide loud and quiet. Ask the browser to turn that off, and check with the all-quiet and all-loud takes.
+
+   **Running it:** one small web page that records and shows the charts, opened on the phone from GitHub Pages. Recordings stay on the phone unless saved elsewhere. No AI, accounts or database. Built 2026-12-24 and tested only with made-up piano sounds, not a real piano or iPhone. With those, short and smooth differ clearly, but normal and smooth can look the same because the last bit of each note blends into the next.
 1. Record and save performances
 2. Match one short piece to its score
 3. Measure articulation, dynamics and voicing, with planted-problem tests

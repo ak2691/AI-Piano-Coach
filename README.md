@@ -4,7 +4,19 @@ A piano coach that works with the piano you already own and teaches you to play 
 
 Most piano apps check whether you hit the right notes. This one listens to *how* you play (articulation, dynamics, voicing, phrasing), picks the one thing most worth fixing, and lets you hear the difference.
 
-**Status (2026-12-23):** committed to the idea, still designing. No code yet.
+**Status (2026-12-24):** still designing. The only code is a small test page that checks whether a phone's microphone can hear *how* a melody is played.
+
+## Mic test page
+
+Record the same tune short, smooth, quiet, loud and getting louder, then see whether the measurements tell them apart. Takes are saved in the browser and are not uploaded.
+
+- `index.html` and `app.js`: the page
+- `analysis.js`: turns the sound into notes, loudness and length
+- `tests/`: checks using made-up piano sounds. Run them with `node --test tests/`
+
+To open it on a computer, run `python -m http.server` in this folder and go to `http://localhost:8000`.
+
+## Docs
 
 - [docs/design.md](docs/design.md): what it does, how it works, and what is decided or still open
 - [docs/sheet-music-sources.md](docs/sheet-music-sources.md): where to find sheet music that is legally free to use

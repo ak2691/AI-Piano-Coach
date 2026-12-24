@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Piano mic test</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --series: #257de0; --wash: rgba(37,125,224,.10);
+    --button: #2370cd; --stop: #c43031; --good: #006c10; --border: rgba(11,11,11,.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --series: #338ced; --wash: rgba(51,140,237,.14);
+      --good: #53c556; --border: rgba(255,255,255,.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  main {
+    max-width: 640px; margin: 0 auto;
+    padding: 20px 16px calc(32px + env(safe-area-inset-bottom));
+    display: grid; gap: 28px;
+  }
+  main > * { min-width: 0; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  h3 { font-size: 1rem; margin: 0; }
+  p { margin: 0; }
+  .muted { color: var(--ink-2); font-size: .9rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .stack { display: grid; gap: 12px; }
+  .stack > * { min-width: 0; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  legend { padding: 0; font-weight: 600; margin-bottom: 8px; }
+  .styles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .styles label { position: relative; display: block; }
+  .styles input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; }
+  .styles span {
+    display: flex; justify-content: space-between; gap: 6px; align-items: center; min-height: 48px;
+    padding: 8px 12px; border: 1px solid var(--axis); border-radius: 10px; background: var(--surface);
+  }
+  .styles small { color: var(--ink-2); white-space: nowrap; }
+  .styles input:checked + span { border-color: var(--series); box-shadow: inset 0 0 0 1px var(--series); background: var(--wash); font-weight: 600; }
+  .styles input:disabled + span { opacity: .55; }
+  button {
+    font: inherit; min-height: 44px; padding: 8px 14px; border-radius: 10px;
+    border: 1px solid var(--axis); background: var(--surface); color: var(--ink); cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible, .styles input:focus-visible + span { outline: 3px solid var(--series); outline-offset: 2px; }
+  #record { width: 100%; min-height: 60px; font-size: 1.15rem; font-weight: 600; color: #fff; background: var(--button); border: 0; }
+  #record.on { background: var(--stop); }
+  .meter { height: 10px; border-radius: 5px; background: var(--grid); overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 100%; background: var(--series); transform: scaleX(0); transform-origin: left; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .between { justify-content: space-between; }
+  .verdict { font-weight: 600; }
+  .verdict.clear { color: var(--good); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 0; }
+  .facts dt { color: var(--ink-2); font-size: .85rem; }
+  .facts dd { margin: 0; font-size: 1.25rem; font-weight: 600; }
+  svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  svg text { fill: var(--ink-2); font-size: 12px; font-family: inherit; }
+  svg .name { fill: var(--ink); }
+  .grid { stroke: var(--grid); } .axis { stroke: var(--axis); }
+  .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
+  .area { fill: var(--wash); } .bar { fill: var(--series); }
+  .dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
+  .cursor { stroke: var(--ink-2); }
+  .readout { min-height: 1.45em; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+  summary { cursor: pointer; padding: 10px 0; }
+  .take { border-top: 1px solid var(--grid); }
+  .take:first-child { border-top: 0; }
+  #message:empty { display: none; }
+  ol { margin: 0; padding-left: 1.3em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Piano mic test</h1>
+    <p>Can a phone hear <em>how</em> you play? Record the same easy tune in different ways and compare.</p>
+  </header>
+
+  <details class="card" id="how">
+    <summary>How to test</summary>
+    <ol>
+      <li>Put the phone near the piano and leave it in that spot.</li>
+      <li>Keep the piano's volume the same for every take.</li>
+      <li>Play one note at a time, with one hand and no pedal.</li>
+      <li>Record each style twice. Wait a second before you play and after you finish.</li>
+    </ol>
+    <p class="muted" style="margin-top:8px">Easy tune: C D E C, C D E C, E F G, E F G (Frère Jacques).</p>
+  </details>
+
+  <section class="stack" aria-label="Record">
+    <fieldset id="styles"><legend>How will you play it?</legend><div class="styles"></div></fieldset>
+    <button id="record" type="button">Record</button>
+    <div class="meter" aria-hidden="true"><i id="level"></i></div>
+    <p id="status" class="muted" role="status">Recordings stay on this phone.</p>
+    <p id="message" class="card" role="alert"></p>
+  </section>
+
+  <section id="latest" hidden><h2>This take</h2><div class="card stack" id="take"></div></section>
+
+  <section>
+    <h2>Can it hear the difference?</h2>
+    <div class="stack" id="checks"></div>
+  </section>
+
+  <section id="saved" hidden>
+    <h2>Your takes</h2>
+    <div class="card" id="list"></div>
+    <div class="row" style="margin-top:12px"><button type="button" id="copy">Copy results as text</button></div>
+  </section>
+</main>
+<script src="analysis.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
