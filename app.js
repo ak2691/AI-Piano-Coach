@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const { VERSION, analyze, compare } = window.PianoAnalysis;
-  const { TUNE, match, makeMarks, loudnessRange, judge } = window.PianoTune;
+  const { TUNE, match, makeMarks, loudnessRange, checkProblem, judge, feedback } = window.PianoTune;
   const Sheet = window.PianoSheet;
   const $ = (id) => document.getElementById(id);
   const MAX_SECONDS = 60;
@@ -341,10 +341,13 @@
   // Takes where the tune wasn't recognised would only confuse the results.
   const usable = () => takes.filter((t) => t.matched);
 
+  // Why a quiet or loud take can't be used as a loudness check, if it can't.
+  const badCheck = (t) => ((t.style === 'quiet' || t.style === 'loud') && t.matched ? checkProblem(t.matched) : null);
+
   // The take of a style nearest to a given time, if it is recent enough to count.
   function latest(style, time = Date.now()) {
     const away = (t) => Math.abs(time - t.id);
-    return usable().filter((t) => t.style === style && away(t) < CHECK_LASTS).sort((a, b) => away(a) - away(b))[0];
+    return usable().filter((t) => t.style === style && !badCheck(t) && away(t) < CHECK_LASTS).sort((a, b) => away(a) - away(b))[0];
   }
   const chooseStep = () => choose(!latest('quiet') ? 'quiet' : !latest('loud') ? 'loud' : 'marked');
   function rangeFor(time) {
@@ -399,67 +402,67 @@
       `${i + 1}. ${n.name}`, `${n.start.toFixed(2)} s`, `${(n.loudness - result.noiseDb).toFixed(0)} dB`,
       n.length === null ? 'last note' : percent(n.length),
     ].map((textContent) => el('td', { textContent }))));
-    $('take').replaceChildren(
-      el('h3', { textContent: STYLES[take.style] }),
-      ...(matched ? [] : [el('p', { textContent: '⚠ This didn\'t sound like the whole tune, so it isn\'t counted. Try again.' })]),
-      ...result.warnings.map((w) => el('p', { textContent: `⚠ ${w}` })),
-      ...(matched && take.marks ? markedResult(take) : []),
-      take.marks ? '' : el('dl', { className: 'facts' },
-        fact('Tune notes', matched ? `${matched.found} of ${TUNE.length}` : 'n/a'),
-        fact('Filled', s.length === null ? 'n/a' : percent(s.length)),
-        fact('First to last', s.growth === null ? 'n/a' : signedDb(s.growth))),
+    const measurements = [
       el('p', { className: 'muted', textContent: 'Loudness in dB above the room noise. Bars show when each note was sounding.' +
         (matched && matched.extra ? ` Ignored ${matched.extra} other sound${matched.extra > 1 ? 's' : ''}.` : '') }),
       takeChart({ ...result, notes }, readout), readout,
       el('details', {}, el('summary', { textContent: 'Every note' }),
         el('table', {}, el('thead', {}, el('tr', {}, ...['Note', 'Start', 'Loudness', 'Filled'].map((textContent) => el('th', { textContent })))),
-          el('tbody', {}, ...rows))));
+          el('tbody', {}, ...rows))),
+    ];
+    const marked = matched && take.marks;
+    $('take').replaceChildren(
+      el('h3', { textContent: STYLES[take.style] }),
+      ...(matched ? [] : [el('p', { textContent: '⚠ This didn\'t sound like the whole tune, so it isn\'t counted. Try again.' })]),
+      ...(badCheck(take) ? [el('p', { textContent: `⚠ This can't be used as your “${STYLES[take.style]}” take, because ${badCheck(take)}. Play the whole tune at one level and try again.` })] : []),
+      ...result.warnings.map((w) => el('p', { textContent: `⚠ ${w}` })),
+      ...(marked ? markedResult(take) : []),
+      take.marks ? '' : el('dl', { className: 'facts' },
+        fact('Tune notes', matched ? `${matched.found} of ${TUNE.length}` : 'n/a'),
+        fact('Filled', s.length === null ? 'n/a' : percent(s.length)),
+        fact('First to last', s.growth === null ? 'n/a' : signedDb(s.growth))),
+      ...(marked
+        ? [el('details', {}, el('summary', { textContent: 'Measurements' }), el('div', { className: 'stack' }, ...measurements))]
+        : measurements));
   }
 
   function markedResult(take) {
     const range = rangeFor(take.id);
     const judged = judge(take.matched, take.marks, range);
-    const { loud, touch } = judged;
-    const score = (name, c) => el('div', {}, el('dt', { textContent: name }),
-      el('dd', { textContent: c.judged ? `${c.ok} of ${c.judged}` : 'n/a' }));
-    const out = [
-      el('dl', { className: 'facts' },
-        score('Right notes', { ok: judged.right, judged: TUNE.length }), score('Loudness', loud), score('Touch', touch)),
-      Sheet.draw(take.marks, judged),
+    const { bars, contrast } = feedback(judged, take.marks);
+    return [
+      el('p', { className: 'verdict', textContent: contrastText(range, contrast) }),
+      Sheet.draw(take.marks, judged, bars),
+      el('ul', { className: 'plain stack' }, ...comments(judged, bars, range).map(([name, text]) =>
+        el('li', {}, el('strong', { textContent: `${name}: ` }), text))),
+      el('p', { className: 'muted', textContent: '✓ matches the marking, ~ is close, ✕ is clearly different, ? means it couldn\'t tell.' }),
     ];
-    if (!range) out.push(el('p', { textContent: 'Record “All quiet” and “All loud” to get loudness results for this take.' }));
-    if (Math.abs(judged.shift) >= 3) {
-      out.push(el('p', { className: 'muted', textContent: `This whole take was ${Math.abs(judged.shift).toFixed(0)} dB ${judged.shift > 0 ? 'louder' : 'quieter'} than your loudness check. That is allowed for, so the notes are compared with each other.` }));
-    }
-    const lines = differences(judged, take.marks);
-    if (lines.length) out.push(el('ul', { className: 'plain' }, ...lines.map((textContent) => el('li', { textContent }))));
-    else if (loud.judged && touch.judged) out.push(el('p', { textContent: 'Everything it could judge matched the markings.' }));
-    if (loud.unsure + touch.unsure) {
-      out.push(el('p', { className: 'muted', textContent: '? means it couldn\'t tell, so that note isn\'t counted.' }));
-    }
-    return out;
   }
 
-  // What didn't match, in words, one line per bar and problem.
-  function differences(judged, takeMarks) {
-    const lines = [];
-    for (const bar of [1, 2, 3, 4]) {
-      const found = new Map();
-      judged.notes.forEach((n, i) => {
-        if (TUNE[i].bar !== bar) return;
-        const add = (text) => found.set(text, [...(found.get(text) || []), Sheet.NAMES[TUNE[i].midi]]);
-        if (n.missed) add('not heard');
-        else if (n.wrong) add('sounded like a different note');
-        else {
-          for (const key of ['loud', 'touch']) {
-            const { result } = n[key];
-            if (!['ok', 'unsure', 'skip'].includes(result)) add(`marked ${Sheet.WORDS[takeMarks[i][key]]}, but ${result}`);
-          }
-        }
-      });
-      found.forEach((names, text) => lines.push(`Bar ${bar}, ${names.join(' ')}: ${text}`));
-    }
-    return lines;
+  function contrastText(range, contrast) {
+    if (!range) return 'Record “All quiet” and “All loud” to get loudness results for this take.';
+    if (!contrast) return 'It couldn\'t compare your quiet and loud parts.';
+    const names = { pp: 'quiet', mf: 'medium', ff: 'loud' };
+    const list = (keys) => `${keys.slice(0, -1).map((k) => names[k]).join(', ')} and ${names[keys[keys.length - 1]]}`;
+    const problems = [
+      ...contrast.swapped.map(([soft, loud]) => `Your ${names[soft]} part sounded louder than your ${names[loud]} part.`),
+      ...contrast.alike.map((pair) => `Your ${list(pair)} parts sounded close to each other.`),
+    ];
+    return problems.length ? problems.join(' ') : `Your ${list(contrast.levels)} parts sounded clearly different.`;
+  }
+
+  // One line per bar: missed or wrong notes first, then loudness and touch.
+  function comments(judged, bars, range) {
+    return bars.map(({ bar, loud, touch }) => {
+      const names = (key) => judged.notes.map((n, i) => (n[key] && TUNE[i].bar === bar ? Sheet.NAMES[TUNE[i].midi] : null))
+        .filter(Boolean).join(' and ');
+      const parts = [];
+      if (names('missed')) parts.push(`didn't hear ${names('missed')}`);
+      if (names('wrong')) parts.push(`${names('wrong')} sounded like a different note`);
+      if (range) parts.push(loud.text);
+      parts.push(touch.text);
+      return [`Bar ${bar}`, `${parts.join('; ')}.`];
+    });
   }
 
   function renderMusic() {
@@ -531,10 +534,14 @@
         s.loudness === null ? 'loudness n/a' : `loudness ${s.loudness.toFixed(1)} dB, growth ${s.growth === null ? 'n/a' : signedDb(s.growth)}, filled ${s.length === null ? 'n/a' : percent(s.length)}`,
         notes.map((n) => `${n.name}@${n.start.toFixed(2)} ${n.loudness.toFixed(0)}dB ${n.length === null ? '-' : percent(n.length)}`).join(' | '),
         ...warnings);
+      if (badCheck(t)) lines.push(`Not used as a loudness check: ${badCheck(t)}`);
       if (t.matched) {
         lines.push('Tune: ' + t.matched.notes.map((n) => (n ? `${Sheet.NAMES[n.midi]}${n.wrong ? '(wrong)' : ''} ${n.loudness.toFixed(0)}dB ${percent(n.length)}` : 'missed')).join(' | '));
         if (t.marks) {
-          const j = judge(t.matched, t.marks, rangeFor(t.id));
+          const range = rangeFor(t.id);
+          const j = judge(t.matched, t.marks, range);
+          const f = feedback(j, t.marks);
+          lines.push(`Feedback: ${contrastText(range, f.contrast)} ` + comments(j, f.bars, range).map((c) => c.join(': ')).join(' '));
           const outcome = (n) => (n.missed ? 'missed' : n.wrong ? 'wrong' : `${n.loud.result}, ${n.touch.result}${n.touch.why ? ` (${n.touch.why})` : ''}`);
           lines.push(`Whole take ${signedDb(j.shift)} from the loudness check`, 'Marked: ' + t.marks.map((m, i) => `${m.loud} ${m.touch} [${outcome(j.notes[i])}]`).join(' | '));
         }

@@ -164,6 +164,19 @@
     return range;
   }
 
+  // Why a take can't be used as a loudness check, or null if it can. It has to be
+  // the whole tune at one level: the same key shouldn't jump around in loudness.
+  const MOST_JUMP_DB = 6;
+  function checkProblem(matched) {
+    if (matched.found < TUNE.length - 1) return 'some notes were not heard';
+    const jumps = [];
+    for (const midi of new Set(TUNE.map((t) => t.midi))) {
+      const levels = matched.notes.filter((k) => k && k.midi === midi).map((k) => k.loudness);
+      if (levels.length > 1) jumps.push(Math.max(...levels) - Math.min(...levels));
+    }
+    return median(jumps) > MOST_JUMP_DB ? 'it had both quiet and loud parts' : null;
+  }
+
   // ---- Judging ----
   // Starting guesses, to be tuned with real recordings.
   const MIN_RANGE_DB = 5;       // quiet and loud closer than this can't be told apart
@@ -234,7 +247,75 @@
     return { notes, shift, right: notes.filter((n) => !n.missed && !n.wrong).length, loud: count('loud'), touch: count('touch') };
   }
 
-  const api = { TUNE, match, makeMarks, loudnessRange, judge };
+  // ---- Feedback ----
+  // One plain comment per bar. Single notes vary too much to be worth a remark, so
+  // each bar is judged by its middle note, and near misses are worded gently.
+  const CLOSE = 0.7;            // further than this from the target is a clear miss
+  const APART = 0.25;           // gap between two levels that counts as a difference
+  const LOUD_WORDS = {
+    pp: { good: 'nice and quiet', high: ['a little loud for very quiet', 'louder than marked, try much softer'] },
+    mf: {
+      good: 'a good medium',
+      high: ['close to your loud playing', 'louder than marked, try a bit softer'],
+      low: ['close to your quiet playing', 'quieter than marked, try a bit louder'],
+    },
+    ff: { good: 'nice and loud', low: ['could be a little louder', 'quieter than marked, try much louder'] },
+  };
+  const TOUCH_WORDS = {
+    staccato: {
+      good: 'short notes were clearly short', close: 'some short notes rang on',
+      off: 'short notes were held too long', unsure: 'couldn\'t tell how short the notes were',
+    },
+    legato: {
+      good: 'nice and smooth', close: 'mostly smooth, with a gap or two',
+      off: 'there were gaps between the smooth notes', unsure: 'couldn\'t tell how smooth the notes were',
+    },
+  };
+
+  function loudComment(places, mark) {
+    if (places.length < 2) return { result: 'unsure', text: 'couldn\'t tell how loud it was' };
+    const off = median(places) - TARGET[mark];
+    const words = LOUD_WORDS[mark][off > 0 ? 'high' : 'low'];
+    if (!words || Math.abs(off) <= MOST_SLACK) return { result: 'good', text: LOUD_WORDS[mark].good };
+    return Math.abs(off) <= CLOSE ? { result: 'close', text: words[0] } : { result: 'off', text: words[1] };
+  }
+
+  function touchComment(results, touch) {
+    const known = results.filter((r) => r !== 'skip' && r !== 'unsure');
+    const share = known.filter((r) => r === 'ok').length / known.length;
+    // One note is too little to call a clear miss.
+    const result = !known.length ? 'unsure' : share >= 0.6 ? 'good' : share >= 0.3 || known.length < 2 ? 'close' : 'off';
+    return { result, text: TOUCH_WORDS[touch][result] };
+  }
+
+  function feedback(judged, marks) {
+    const bars = [1, 2, 3, 4].map((bar) => {
+      const inBar = TUNE.map((t, i) => i).filter((i) => TUNE[i].bar === bar);
+      const places = inBar.map((i) => judged.notes[i].loud.place).filter((p) => p !== undefined);
+      const touches = [...new Set(inBar.map((i) => marks[i].touch))].map((touch) =>
+        touchComment(inBar.filter((i) => marks[i].touch === touch).map((i) => judged.notes[i].touch.result), touch));
+      return {
+        bar,
+        loud: loudComment(places, marks[inBar[0]].loud),    // loudness never changes inside a bar
+        touch: {
+          result: ['off', 'close', 'good', 'unsure'].find((r) => touches.some((t) => t.result === r)),
+          text: touches.map((t) => t.text).join(', '),
+        },
+      };
+    });
+
+    // The main question: did the quiet, medium and loud parts sound different?
+    const levels = ['pp', 'mf', 'ff'].map((loud) => ({
+      loud, places: judged.notes.filter((n, i) => marks[i].loud === loud && n.loud.place !== undefined).map((n) => n.loud.place),
+    })).filter((l) => l.places.length >= 2).map((l) => ({ loud: l.loud, place: median(l.places) }));
+    const pairs = (test) => levels.slice(1).map((l, k) => [levels[k], l])
+      .filter(([a, b]) => test(b.place - a.place)).map(([a, b]) => [a.loud, b.loud]);
+    const alike = pairs((gap) => Math.abs(gap) < APART);
+    const swapped = pairs((gap) => gap <= -APART);     // the softer marking was played louder
+    return { bars, contrast: levels.length < 2 ? null : { levels: levels.map((l) => l.loud), alike, swapped } };
+  }
+
+  const api = { TUNE, match, makeMarks, loudnessRange, checkProblem, judge, feedback };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PianoTune = api;
 })(typeof self !== 'undefined' ? self : this);

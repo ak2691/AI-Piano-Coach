@@ -1,5 +1,5 @@
 // Draws the four-bar tune as sheet music with its markings, and optionally the
-// result for each note underneath.
+// result for each bar underneath.
 (function () {
   'use strict';
   const { TUNE } = window.PianoTune;
@@ -16,10 +16,9 @@
     return node;
   }
 
-  const SYMBOL = { ok: ['✓', 'good'], unsure: ['?', 'unsure'], skip: ['', ''] };
-  const symbol = (r) => SYMBOL[r] || ['✕', 'bad'];
+  const SYMBOL = { good: ['✓', 'good'], close: ['~', 'unsure'], off: ['✕', 'bad'], unsure: ['?', 'unsure'] };
 
-  function draw(marks, judged) {
+  function draw(marks, judged, barResults) {
     const rowHeight = judged ? 152 : 116;
     const root = svg('svg', { viewBox: `0 0 ${W} ${rowHeight * 2}`, class: 'sheet', role: 'img', 'aria-label': describe(marks) });
     let shown = null;
@@ -56,16 +55,15 @@
           }
           if (judged) {
             const n = judged.notes[i];
-            if (n.missed || n.wrong) {
-              g.append(svg('text', { x, y: 103, class: 'result bad' }, n.missed ? '–' : '✕'));
-            } else {
-              ['loud', 'touch'].forEach((key, k) => {
-                const [text, cls] = symbol(n[key].result);
-                g.append(svg('text', { x, y: 103 + k * 17, class: `result ${cls}` }, text));
-              });
-            }
+            if (n.missed || n.wrong) g.append(svg('text', { x, y: -6, class: 'result bad' }, n.missed ? '–' : '✕'));
           }
         });
+        if (judged) {
+          ['loud', 'touch'].forEach((key, k) => {
+            const [text, cls] = SYMBOL[barResults[bar - 1][key].result];
+            g.append(svg('text', { x: (x0 + x1) / 2, y: 103 + k * 17, class: `result ${cls}` }, text));
+          });
+        }
       });
       // One slur under each legato group.
       const groups = {};

@@ -29,6 +29,7 @@ Learning piano without a teacher is hard, and teachers cost money. Many people l
 - **Fundamentals** are checked in every piece, marked or not: even runs, chord notes landing together, clean pedal changes, no accidental gaps or overlaps, melody louder than accompaniment. A marking on the sheet music overrides a fundamental.
 - The coach must work for pieces with no expert recording, such as fan arrangements.
 - Loudness is judged relative to the player's own range, not as an absolute level.
+- **Feedback on dynamics is a general idea, not a strict grade.** Decent is good enough, especially for beginners. Never criticize a difference of a couple of decibels, and don't show decibels as feedback. What matters is whether quiet, medium and loud parts sound different from each other.
 - Songs come in as **PDFs** (the most common case) or **MusicXML** exported from notation software such as MuseScore. Learning songs from videos is out of scope.
 - The player can practice the **whole piece or any section** they choose, and repeat it as often as they like. Both are in the first version.
 - **Notes first:** in each section, coach wrong notes and rhythm first. Musicality advice starts once they are mostly right.
@@ -299,11 +300,12 @@ Don't claim the app replaces a teacher. It can't see posture or tension. The hon
    **Next step, built 2026-12-24:** the page knows the tune and ignores sounds that don't fit it. It puts random markings on the tune (pp, mf or ff, and staccato or legato) and shows which notes followed them.
 
    - The player records the tune all quiet and all loud first. That is the loudness check, and each pitch gets its own range because the room and phone favor some pitches.
-   - Results are counts, such as "Loudness: 10 of 14". Notes it can't judge are shown as "?" and not counted.
+   - Results are one plain comment per bar, such as "Bar 3: nice and quiet; short notes were clearly short", plus one line on whether the quiet, medium and loud parts sounded different. Near misses are worded gently, and single notes aren't marked unless they were missed or wrong. The numbers are under "Measurements".
    - Starting limits, to tune with real takes: staccato fills at most 60% of the time to the next note, legato at least 75%. On the player's own quiet-to-loud range, pp aims for the bottom, mf the middle and ff the top. A note can miss its target by 35% of the range or 4 dB, whichever is more, but never by more than 40% of the range.
    - Changed after the first real marked takes (2026-12-24): one key press heard as several sounds is joined into one note. A take that is louder or quieter overall than the loudness check is evened out first, so notes are judged against each other. A smooth note that dies away by itself gets "?" instead of "too short". Limit: if most of a take is played at the wrong loudness, evening it out can blame the wrong notes.
    - Only three loudness levels for now. Six would be too close together to trust from a phone.
-   - Tested only with made-up sounds so far.
+   - **Result with a fresh loudness check (2026-12-24):** the loudness check takes were about 16 dB apart, against about 9 dB before. The next marked take got 14 of 14 for loudness and 11 of 11 for touch, with 2 notes too close to the room noise to judge. The player felt this was fair. It is one take, and a deliberate mistake hasn't been tried with a real piano yet.
+   - **Problem found and fixed:** a take saved as "All quiet" but played with loud and quiet parts was still accepted as a loudness check, which turned loudness results for nearby takes into "?". The page now rejects a check if more than one note is missing, or if the same key typically varies by more than 6 dB.
 
 1. Record and save performances
 2. Match one short piece to its score

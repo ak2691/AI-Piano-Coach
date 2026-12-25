@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { analyze } = require('../analysis.js');
-const { TUNE, match, makeMarks, loudnessRange, judge } = require('../tune.js');
+const { TUNE, match, makeMarks, loudnessRange, checkProblem, judge, feedback } = require('../tune.js');
 const { play, FRERE_JACQUES } = require('./synth.js');
 
 const LEVEL = { pp: 0.03, mf: 0.06, ff: 0.13 };
@@ -133,6 +133,47 @@ test('a smooth note that dies away is unsure, but one let go early is too short'
   const touch = (fall) => judge(byHand(TUNE.map((t) => [1 + t.at, -40, t.midi, 0.2]), fall), smooth, null).notes[1].touch.result;
   assert.strictEqual(touch(45), 'unsure');
   assert.strictEqual(touch(300), 'too short');
+});
+
+const played = (loud, touch = {}) => feedback(judge(perform(contrast, 8, { loud: TUNE.map((t) => loud[t.bar]), touch: TUNE.map((t) => touch[t.bar]) }), contrast, range), contrast);
+
+test('playing as marked gets good comments in every bar', () => {
+  const f = played({});
+  assert.deepStrictEqual(f.bars.map((b) => b.loud.result), Array(4).fill('good'));
+  assert.deepStrictEqual(f.bars.map((b) => b.touch.result), Array(4).fill('good'));
+  assert.deepStrictEqual(f.contrast, { levels: ['pp', 'mf', 'ff'], alike: [], swapped: [] });
+});
+
+test('comments point at the bar that was wrong, and near misses are gentle', () => {
+  const loudQuiet = played({ 3: 'ff' });
+  assert.strictEqual(loudQuiet.bars[2].loud.result, 'off');
+  assert.deepStrictEqual(loudQuiet.contrast.swapped, [['pp', 'mf']]);
+  const near = played({ 2: 'ff' });
+  assert.strictEqual(near.bars[1].loud.result, 'close');
+  assert.deepStrictEqual(near.contrast.alike, [['mf', 'ff']]);
+  assert.strictEqual(played({}, { 2: 'legato' }).bars[1].touch.result, 'off');
+});
+
+test('one odd note does not spoil the comment for its bar', () => {
+  const marked = perform(contrast, 9);
+  marked.notes[5].loudness += 12;
+  assert.strictEqual(feedback(judge(marked, contrast, range), contrast).bars[1].loud.result, 'good');
+});
+
+test('comments cope with missed notes and no loudness check', () => {
+  const m = perform(contrast, 9);
+  [8, 9, 10].forEach((i) => { m.notes[i] = null; });
+  const f = feedback(judge(m, contrast, range), contrast);
+  assert.strictEqual(f.bars[2].loud.result, 'unsure');
+  assert.strictEqual(f.bars[2].touch.result, 'unsure');
+  assert.strictEqual(feedback(judge(m, contrast, null), contrast).contrast, null);
+});
+
+test('a loudness check must be the whole tune at one level', () => {
+  for (const level of [LEVEL.pp, LEVEL.ff]) assert.strictEqual(checkProblem(listen({ level, held: 0.85, seed: 13 }).matched), null);
+  assert.match(checkProblem(perform(contrast, 14)), /quiet and loud/);
+  const short = listen({ level: LEVEL.pp, held: 0.85, seed: 13 }).matched;
+  assert.match(checkProblem({ ...short, found: 11 }), /not heard/);
 });
 
 test('random markings always include both extremes and both touches', () => {
