@@ -11,12 +11,21 @@ Most piano apps check whether you hit the right notes. This one listens to *how*
 Record a short tune all quiet and all loud, so the page learns your range. Then play it with random loudness and touch markings, and get a short comment on each bar. A second view compares whole takes played in different styles. Takes are saved in the browser and are not uploaded.
 
 - `index.html` and `app.js`: the page
+- `recorder.js` and `style.css`: recording, saving and the look, shared with the page below
 - `analysis.js`: turns the sound into notes, loudness and length
 - `tune.js`: finds the tune among the sounds, makes the markings and judges the notes
 - `sheet.js`: draws the sheet music
 - `tests/`: checks using made-up piano sounds. Run them with `node --test tests/`
 
-To open it on a computer, run `python -m http.server` in this folder and go to `http://localhost:8000`.
+### Both hands test
+
+`two-hands.html` shows a short two-hand piece with chords, staccato, slurs, an accent, a crescendo and a decrescendo. It records six takes to send to a computer, to find out whether a transcription model can hear them. It doesn't give feedback yet.
+
+- `two-hands.js`: the page
+- `piece.js`: every note and marking in the piece, and the takes to record
+- `grand-staff.js`: draws the music
+
+To open either page on a computer, run `python -m http.server` in this folder and go to `http://localhost:8000`.
 
 ## Docs
 

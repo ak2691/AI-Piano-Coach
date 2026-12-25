@@ -49,7 +49,7 @@ Learning piano without a teacher is hard, and teachers cost money. Many people l
 - Slow practice is fine: judge rhythm against the player's own steady tempo, not the written speed.
 - **Interpretation, later:** optional. Compare with one reference performance the player wants to sound like, such as the arranger's own. Check copyright and site terms before using any online recording.
 - Word advice by source: firm for markings and fundamentals, a suggestion for unwritten interpretation.
-- Add a camera later, if ever.
+- **Camera, later and optional:** one camera above the keys, for fingering only, after the sound coaching works well. No wrist or arm judging: it would need side views, and even those can't show tension. A finger that differs from the sheet music is a suggestion, not a mistake, because fingering varies with hand size. Unclear notes get a "?".
 - Build a website designed to fit phones, not a native app.
 - Give feedback after a performance, not live.
 - Start with 3 to 5 easy public-domain pieces.
@@ -68,7 +68,7 @@ First version: notes and rhythm, then **articulation, dynamics and voicing.** Pe
 
 ### What it can't judge
 
-Technique such as hand position, wrist tension and injury risk. The data shows symptoms (uneven notes), not causes (a tense wrist). The coach may say "these notes are uneven, so check for tension", but must not claim to know the cause.
+Technique such as hand position, wrist tension and injury risk. The data shows symptoms (uneven notes), not causes (a tense wrist). The coach may say "these notes are uneven, so check for tension", but must not claim to know the cause. It can also show general posture tips, without claiming to have seen the player.
 
 ## How it decides what to say
 
@@ -119,7 +119,7 @@ Math finds the problems. AI is used only where math falls short:
 1. **Hearing a grand piano:** a pretrained model turns microphone audio into notes. This is the main machine learning work.
 2. **Finding the likely cause:** the same symptom can have several causes, so the coach asks the player to try a quick test (slower, one hand alone) and uses the measured result to narrow it down.
 3. **Wording the lesson:** turn the recommendation (see above, which is math) into a short lesson for this player.
-4. **Seeing the hands, later:** a pretrained model finds the fingers; math compares them with the fingering on the sheet music.
+4. **Seeing the hands, later:** a pretrained model finds the fingers in video from above. The sound already gives the note and its time, so the camera only answers which finger was on that key. Math compares that with the fingering on the sheet music. Hard parts: thumbs passing under, fingers hiding each other, fast playing, and lining up video with sound.
 
 **Where its advice comes from:** no training of our own LLM. Write a small library of teaching notes (problem, possible causes, quick test, exercise), ideally checked by a piano teacher. Code looks up the notes for the measured problem and gives them to the LLM with the player's history. Full RAG search is only worth adding if the library outgrows simple lookup.
 
@@ -178,7 +178,7 @@ Left and right hand come from the **sheet music**, not from listening. Both hand
 | Digital piano with USB | Notes sent straight to the browser | First |
 | No piano (visitors) | Built-in sample performances | First |
 | Acoustic or grand piano | Phone or laptop microphone | Second |
-| Seeing the hands | Ordinary webcam or phone, large posture problems only | Maybe never |
+| Seeing the hands | One phone or webcam above the keys, fingering only | Later, optional |
 
 Browser MIDI works in Chrome and Edge, but not Safari, so iPhones would need the microphone or a native app.
 
@@ -307,6 +307,15 @@ Don't claim the app replaces a teacher. It can't see posture or tension. The hon
    - **Result with a fresh loudness check (2026-12-24):** the loudness check takes were about 16 dB apart, against about 9 dB before. The next marked take got 14 of 14 for loudness and 11 of 11 for touch, with 2 notes too close to the room noise to judge. The player felt this was fair. It is one take, and a deliberate mistake hasn't been tried with a real piano yet.
    - **Problem found and fixed:** a take saved as "All quiet" but played with loud and quiet parts was still accepted as a loudness check, which turned loudness results for nearby takes into "?". The page now rejects a check if more than one note is missing, or if the same key typically varies by more than 6 dB.
 
+   **Both hands, page built 2026-12-24, no real recordings yet.** Can a pretrained model hear chords, two hands and every marking through a phone?
+
+   - The piece is all of Frère Jacques (8 bars) with our own simple left hand. It has staccato, slurs, one accent, quiet and loud, a crescendo and a decrescendo, so the exact right answer is known.
+   - Six takes: plain, as marked (twice), right hand louder, left hand louder, and one with two planned mistakes. The plain take checks that it doesn't "hear" markings that weren't played.
+   - The page only records. The player sends the sound files to a computer, where the models run.
+   - Questions, in order: did it find the right notes, did it catch both mistakes, can it tell which hand was louder, and do the crescendo, accent and touch show up?
+   - Models to compare (proposed): [Transkun](https://github.com/Yujia-Yan/Transkun) (51 MB) and [piano_transcription_inference](https://github.com/qiuqiangkong/piano_transcription_inference) (172 MB of weights). Both repositories are under the MIT license and are meant to give each note's start, end and loudness. [aria-amt](https://github.com/EleutherAI/aria-amt) (Apache 2.0) is a backup.
+   - If it can't hear well enough, rely on USB for two-hand pieces.
+
 1. Record and save performances
 2. Match one short piece to its score
 3. Measure articulation, dynamics and voicing, with planted-problem tests
@@ -357,4 +366,4 @@ Only quick searches have been done, so **don't claim that nothing like this exis
 - [ ] What does the MAESTRO license allow?
 - [ ] Which score-matching library and transcription model?
 - [ ] Which PDF-to-MusicXML converter, and how well does it catch small markings such as staccato dots?
-- [ ] Is seeing the hands wanted later?
+- [x] Is seeing the hands wanted later? Yes, fingering only, from above, and optional.

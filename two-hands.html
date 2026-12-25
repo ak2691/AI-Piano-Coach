@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Both hands test</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wide">
+  <header>
+    <h1>Both hands test</h1>
+    <p>Record this short piece six ways. The recordings will show whether a computer can hear chords, both hands and every marking through a phone.</p>
+    <p class="muted">This page only records. It doesn't give feedback yet. <a href="index.html">Back to the one-hand test</a></p>
+  </header>
+
+  <details class="card" id="how">
+    <summary>How to test</summary>
+    <ol>
+      <li>Press <strong>Hear it</strong> and practice first. Slow and steady is fine.</li>
+      <li>Leave the phone in one spot, with the piano's volume the same for every take. No pedal.</li>
+      <li>Record all six takes. If you slip by accident, record that take again and it replaces the old one.</li>
+      <li>Send the recordings to your computer.</li>
+    </ol>
+  </details>
+
+  <details class="card">
+    <summary>What the markings mean</summary>
+    <ul class="plain stack">
+      <li><b>p</b> is quiet and <b>f</b> is loud.</li>
+      <li>The long <b>&lt;</b> is a <b>crescendo</b>: get louder little by little (bars 3 and 4).</li>
+      <li>The long <b>&gt;</b> is a <b>decrescendo</b>, or diminuendo: get quieter little by little (bars 6 and 7).</li>
+      <li>The tiny <b>&gt;</b> under one note is an <b>accent</b>: hit that note harder than its neighbors (bar 2).</li>
+      <li>A <b>dot</b> under a note is <b>staccato</b>: short.</li>
+      <li>A <b>curved line</b> is a slur: play those notes <b>legato</b>, smooth with no gaps.</li>
+    </ul>
+  </details>
+
+  <section class="stack" id="music">
+    <div class="card" id="sheet"></div>
+    <div class="row">
+      <button type="button" id="hear">Hear it</button>
+      <label class="row"><input type="checkbox" id="names" checked> Note names</label>
+    </div>
+  </section>
+
+  <section class="stack" aria-label="Record">
+    <fieldset id="styles"><legend>Which take?</legend><div class="styles"></div></fieldset>
+    <p id="instruction"></p>
+    <button id="record" type="button">Record</button>
+    <div class="meter" aria-hidden="true"><i id="level"></i></div>
+    <p id="status" class="muted" role="status">Recordings stay on this phone until you send them.</p>
+    <p id="message" class="card" role="alert"></p>
+  </section>
+
+  <section id="saved" hidden>
+    <h2>Your takes</h2>
+    <div class="card" id="list"></div>
+    <div class="row" style="margin-top:12px"><button type="button" id="send">Send recordings</button></div>
+  </section>
+</main>
+<script src="recorder.js"></script>
+<script src="piece.js"></script>
+<script src="grand-staff.js"></script>
+<script src="two-hands.js"></script>
+</body>
+</html>
