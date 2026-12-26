@@ -97,12 +97,13 @@
         <input type="text" id="note" maxlength="300" placeholder="Played well, phone on the music stand"></label>
       <div class="row"><button type="button" id="copy-take">Copy as text</button><button type="button" id="save-take">Save the sound</button></div>
       <textarea id="copied" class="copied" rows="8" readonly aria-label="This take as text" hidden></textarea>
-      <p class="muted">The text has your note, every note the coach heard, how loud the recording was, what the coach said and your browser type. Saving the sound adds the recording too. Nothing is sent unless you share it. A new take replaces this one.</p>
+      <p class="muted">The text has your note, every note the coach heard, how loud the recording was, what the coach said and your browser type. Saving the sound adds the recording too. Nothing is sent unless you share it. The text of your last tries stays on this device, but a new take replaces the sound.</p>
     </section>
 
-    <section id="past" hidden>
+    <section id="past" class="stack" hidden>
       <h2>Your last tries</h2>
       <ul class="plain card" id="history"></ul>
+      <div class="row"><button type="button" id="copy-all"></button></div>
     </section>
   </div>
 

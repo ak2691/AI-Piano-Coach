@@ -121,9 +121,6 @@ async function main() {
       await page.click('#copy-take');
       await pause(300);
       console.log('copied', await page.evaluate(() => [window.clip === copied.value, document.getElementById('copy-take').textContent]));
-      await page.setViewport({ width: 375, height: 800 });
-      await pause(500);
-      await shot('phone-result');
       // Nobody can press the share window here, so note what it was offered and refuse it.
       await page.evaluate(() => {
         const allowed = navigator.canShare && navigator.canShare.bind(navigator);
@@ -137,6 +134,23 @@ async function main() {
         if (f.endsWith('.wav')) console.log('saved', f, ((data.length - 44) / 2 / data.readUInt32LE(24)).toFixed(1), 'seconds');
         else { const j = JSON.parse(data); console.log('saved', f, j.note, j.title, j.part, j.heard.notes.length, 'notes heard,', j.report.ok ? j.report.tip.title : j.report.reason); }
       }
+      // A second, unfollowed take on the same piece, then a reload: both must still copy, with their own notes.
+      await pause(1600);
+      await page.click('#record');
+      await pause(5000);
+      await page.click('#record');
+      await page.waitForFunction(() => document.querySelectorAll('#history button').length === 2, { timeout: 60000 });
+      await page.type('#note', 'Second note');
+      await page.setViewport({ width: 375, height: 800 });
+      await page.reload({ waitUntil: 'networkidle0' });
+      await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.clip = t; }; document.getElementById('copy-all').click(); });
+      await pause(300);
+      console.log('all', await page.evaluate(() => window.clip.split('\n').filter((l) => /^(Piano|Note:|Tip|Not followed)/.test(l))));
+      await page.evaluate(() => document.querySelectorAll('#history button')[1].click());
+      await pause(300);
+      console.log('older one', await page.evaluate(() => window.clip.split('\n').slice(0, 3)));
+      await pause(1600);
+      await shot('phone-result');
     }
   } finally {
     await browser.close();

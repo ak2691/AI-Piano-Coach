@@ -131,7 +131,7 @@
 
   // ---- Playing and recording ----
   function lock(on) {
-    document.querySelectorAll('#pieces button, #import, .controls select, .controls button, #hands input, #inputs input, #camera, #demo, #hear, .tip button, #save button').forEach((n) => { n.disabled = on || n.dataset.none === 'true'; });
+    document.querySelectorAll('#pieces button, #import, .controls select, .controls button, #hands input, #inputs input, #camera, #demo, #hear, .tip button, #save button, #past button').forEach((n) => { n.disabled = on || n.dataset.none === 'true'; });
     $('sheet').classList.toggle('busy', on);
   }
 
@@ -281,6 +281,10 @@
     $('copied').hidden = true;
     say('');
     problem((take.performance.warnings || []).join(' '));
+    if (take.performance.source !== 'demo') {
+      const tried = { time: take.time.getTime(), part: `${bars(now.fromBar, now.toBar)}${handWords[now.hands]}`, text: takeText() };
+      remember({ ...tried, tip: report.ok ? report.tip.title : 'Couldn\'t follow this one', bars: report.ok ? report.tip.bars : [] });
+    }
     if (!report.ok) {
       $('result').hidden = true;
       problem([...(take.performance.warnings || []), report.reason].join(' '));
@@ -313,7 +317,6 @@
     $('result').hidden = false;
     $('result').focus({ preventScroll: true });
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (take.performance.source !== 'demo') remember({ time: Date.now(), part: `${bars(now.fromBar, now.toBar)}${handWords[now.hands]}`, tip: tip.title, bars: tip.bars });
   }
 
   // How strong the recording was, in dB below the loudest a file can hold.
@@ -333,11 +336,11 @@
     return `peak ${db(peak)} dB, loud parts ${at(0.95)} dB, quietest parts ${at(0.05)} dB`;
   }
 
-  // The take in short lines, to paste into a message.
+  // The take in short lines, to paste into a message. The note is added when it's copied.
   function takeText() {
     const { pcm, sampleRate, autoVolume, performance: heard, report, time, title, bpm: speed, part: p } = last;
     const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-    const lines = ['Piano coach take', `Note: ${$('note').value.trim() || 'none'}`, `${title}, ${bars(p.fromBar, p.toBar)}, ${p.hands === 'both' ? 'hands as written' : `${p.hands} hand`}, set to ${speed} beats a minute`,
+    const lines = ['Piano coach take', `${title}, ${bars(p.fromBar, p.toBar)}, ${p.hands === 'both' ? 'hands as written' : `${p.hands} hand`}, set to ${speed} beats a minute`,
       `${time.toISOString()}, ${navigator.userAgent}`,
       pcm ? `Microphone: ${levels(pcm, sampleRate)}, ${sampleRate} Hz, automatic volume ${autoVolume === undefined ? 'unknown' : autoVolume ? 'on' : 'off'}` : 'USB piano',
       ...(heard.warnings || []).map((w) => `Warning: ${w}`)];
@@ -350,14 +353,19 @@
     return lines.join('\n');
   }
 
-  async function copyTake() {
-    const text = takeText();
+  const withNote = (text, note) => text.replace('\n', `\nNote: ${(note || '').trim() || 'none'}\n`);
+
+  async function copyText(text, button) {
+    const label = button.textContent;
     try {
       await navigator.clipboard.writeText(text);
-      $('copy-take').textContent = 'Copied';
-      setTimeout(() => { $('copy-take').textContent = 'Copy as text'; }, 2000);
+      $('copied').hidden = true;
+      button.textContent = 'Copied';
+      button.disabled = true;
+      setTimeout(() => { button.textContent = label; button.disabled = false; }, 1500);
     } catch (e) {
       // Some browsers block copying, so show the text to copy by hand.
+      button.closest('section').append($('copied'));
       $('copied').value = text;
       $('copied').hidden = false;
       $('copied').select();
@@ -382,14 +390,25 @@
   function history() {
     try { const list = JSON.parse(localStorage.getItem(key())); return Array.isArray(list) ? list : []; } catch (e) { return []; }
   }
-  function remember(entry) {
-    try { localStorage.setItem(key(), JSON.stringify([entry, ...history()].slice(0, 30))); } catch (e) { /* storage is off */ }
+  function keep(list) {
+    try { localStorage.setItem(key(), JSON.stringify(list)); } catch (e) { /* storage is off */ }
     showHistory();
   }
+  const remember = (entry) => keep([entry, ...history()].slice(0, 30));
+  // The note is typed after the take, so it's added to the kept one as it changes.
+  function noteChanged() {
+    if (last && last.time) keep(history().map((h) => (h.time === last.time.getTime() ? { ...h, note: $('note').value } : h)));
+  }
   function showHistory() {
-    const list = history().slice(0, 5);
+    const list = history().slice(0, 10);
     $('past').hidden = !list.length;
-    $('history').replaceChildren(...list.map((h) => el('li', {}, el('b', { textContent: h.tip }), el('span', { className: 'muted', textContent: `  ${h.part}, ${new Date(h.time).toLocaleDateString()}` }))));
+    $('history').replaceChildren(...list.map((h) => el('li', {}, el('b', { textContent: h.tip }), el('span', { className: 'muted', textContent: `${h.part}, ${new Date(h.time).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${h.note ? `. ${h.note}` : ''}` }),
+      ...(h.text ? [el('button', { type: 'button', textContent: 'Copy', ariaLabel: `Copy ${h.tip}, ${h.part}`, onclick: (e) => copyText(withNote(h.text, h.note), e.currentTarget) })] : []))));
+    const texts = list.filter((h) => h.text);
+    $('copy-all').hidden = texts.length < 2;
+    $('copy-all').textContent = `Copy all ${texts.length} as text`;
+    // Oldest first, in the order they were played.
+    $('copy-all').onclick = () => copyText(texts.map((h) => withNote(h.text, h.note)).reverse().join('\n\n'), $('copy-all'));
   }
 
   // ---- Inputs ----
@@ -436,7 +455,8 @@
   $('again').onclick = () => { $('result').hidden = true; view.mark({}); view.colorNotes(new Map()); $('sheet').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('replay').onclick = replay;
   $('save-take').onclick = saveTake;
-  $('copy-take').onclick = copyTake;
+  $('copy-take').onclick = () => copyText(withNote(takeText(), $('note').value), $('copy-take'));
+  $('note').oninput = noteChanged;
   $('camera').onchange = cameraChanged;
   document.querySelectorAll('input[name=input]').forEach((i) => { i.onchange = inputChanged; });
   view.onBarClick((bar, shift) => {

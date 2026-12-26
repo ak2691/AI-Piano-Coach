@@ -31,7 +31,8 @@
 .copied { font: .85rem/1.4 ui-monospace, monospace; width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
 #hands .styles { grid-template-columns: repeat(3, 1fr); }
 #history { padding: 6px 14px; }
-#history li { padding: 8px 0; border-top: 1px solid var(--grid); }
+#history li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--grid); }
+#history li button { grid-column: 2; grid-row: 1 / span 2; }
 #history li:first-child { border-top: 0; }
 footer { display: grid; gap: 6px; }
 
