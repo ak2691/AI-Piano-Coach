@@ -120,8 +120,9 @@
   }
 
   // Opens the phone's share sheet, or downloads the files where there isn't one.
-  async function saveFiles(takes, name) {
-    const files = takes.map((t) => new File([wav(t)], name(t), { type: 'audio/wav' }));
+  const saveFiles = (takes, name) => shareFiles(takes.map((t) => new File([wav(t)], name(t), { type: 'audio/wav' })));
+
+  async function shareFiles(files) {
     if (navigator.canShare && navigator.canShare({ files })) {
       try { await navigator.share({ files }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
@@ -134,5 +135,5 @@
     }
   }
 
-  window.PianoRecorder = { openStore, startRecording, wav, saveFiles };
+  window.PianoRecorder = { openStore, startRecording, wav, saveFiles, shareFiles };
 })();

@@ -107,6 +107,24 @@ async function main() {
       console.log(`Took ${((Date.now() - from) / 1000).toFixed(1)} s to listen back`);
       console.log(r.tip, '|', r.message, '\n', r.skills.join(', '), '\n', r.depth);
       await shot('result');
+      // Saves the take, then reads both files back.
+      fs.rmSync(path.join(OUT, 'saved'), { recursive: true, force: true });
+      const client = await page.createCDPSession();
+      await client.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: path.resolve(OUT, 'saved') });
+      await page.type('#note', 'Test note');
+      // Nobody can press the share window here, so note what it was offered and refuse it.
+      await page.evaluate(() => {
+        const allowed = navigator.canShare && navigator.canShare.bind(navigator);
+        navigator.canShare = (data) => { window.offered = [data.files.map((f) => f.type), allowed ? allowed(data) : 'no sharing']; return false; };
+      });
+      await page.click('#save-take');
+      await pause(2500);
+      console.log('sharing', JSON.stringify(await page.evaluate(() => window.offered)));
+      for (const f of fs.readdirSync(path.join(OUT, 'saved'))) {
+        const data = fs.readFileSync(path.join(OUT, 'saved', f));
+        if (f.endsWith('.wav')) console.log('saved', f, ((data.length - 44) / 2 / data.readUInt32LE(24)).toFixed(1), 'seconds');
+        else { const j = JSON.parse(data); console.log('saved', f, j.note, j.title, j.part, j.heard.notes.length, 'notes heard,', j.report.ok ? j.report.tip.title : j.report.reason); }
+      }
     }
   } finally {
     await browser.close();

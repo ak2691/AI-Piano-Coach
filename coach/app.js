@@ -9,7 +9,7 @@
   const Listen = window.PianoListen;
   const Midi = window.PianoMidi;
   const Hands = window.PianoHands;
-  const { startRecording, wav } = window.PianoRecorder;
+  const { startRecording, wav, shareFiles } = window.PianoRecorder;
   const VENDOR = '../vendor/';
   const MAX_SECONDS = 300;
   const $ = (id) => document.getElementById(id);
@@ -91,6 +91,7 @@
       $('speed').replaceChildren(...[0.5, 0.6, 0.7, 0.8, 0.9, 1].map((s) => el('option', { value: s, textContent: s === 1 ? 'Written speed' : `${Math.round(s * 100)}%` })));
       $('speed').value = 0.7;
       $('result').hidden = true;
+      $('save').hidden = true;
       choose({ fromBar: 1, toBar: score.bars.length });
       document.querySelectorAll('#pieces button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
       showHistory();
@@ -124,7 +125,7 @@
 
   // ---- Playing and recording ----
   function lock(on) {
-    document.querySelectorAll('#pieces button, #import, .controls select, .controls button, #inputs input, #camera, #demo, #hear, .tip button').forEach((n) => { n.disabled = on; });
+    document.querySelectorAll('#pieces button, #import, .controls select, .controls button, #inputs input, #camera, #demo, #hear, .tip button, #save-take').forEach((n) => { n.disabled = on; });
     $('sheet').classList.toggle('busy', on);
   }
 
@@ -255,7 +256,7 @@
       onProgress: (p) => say(`Listening back: ${Math.round(p * 100)}%`),
     });
     result.startedAt = source.mic.startedAt + source.cut * 1000;
-    return { performance: result, pcm: Int16Array.from(heard, (x) => Math.max(-1, Math.min(1, x)) * 32767), sampleRate };
+    return { performance: result, pcm: Int16Array.from(heard, (x) => Math.max(-1, Math.min(1, x)) * 32767), sampleRate, autoVolume: source.mic.autoVolume };
   }
 
   function demo(now) {
@@ -267,6 +268,10 @@
   function show(now, take, fingers) {
     last = take;
     const report = assess(now, take.performance, { fingers });
+    Object.assign(take, { report, fingers, time: new Date(), piece: pieceId, title: score.title, bpm: bpm(), part: { fromBar: now.fromBar, toBar: now.toBar, hands: now.hands } });
+    // Takes the coach couldn't follow can be saved too. They're the most useful for fixing it.
+    $('save').hidden = take.performance.source === 'demo';
+    $('note').value = '';
     say('');
     problem((take.performance.warnings || []).join(' '));
     if (!report.ok) {
@@ -302,6 +307,19 @@
     $('result').focus({ preventScroll: true });
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (take.performance.source !== 'demo') remember({ time: Date.now(), part: `${bars(now.fromBar, now.toBar)}${handWords[now.hands]}`, tip: tip.title, bars: tip.bars });
+  }
+
+  // A sound file, and a text file with everything the coach worked out from it.
+  // It's .txt because phones refuse to share .json files.
+  async function saveTake() {
+    const { pcm, sampleRate, autoVolume, performance: heard, report, fingers, time, piece, title, bpm: speed, part: played } = last;
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}-${pad(time.getHours())}${pad(time.getMinutes())}${pad(time.getSeconds())}`;
+    const name = `${piece.replace(/^own:/, '').replace(/[^\w-]+/g, '-')}-bars-${played.fromBar}-${played.toBar}-${stamp}`;
+    const facts = { format: 1, note: $('note').value.trim(), time: time.toISOString(), piece, title, part: played, bpm: speed, sampleRate, autoVolume, browser: navigator.userAgent, heard, fingers, report };
+    const files = [new File([JSON.stringify(facts, null, 1)], `${name}.txt`, { type: 'text/plain' })];
+    if (pcm) files.unshift(new File([wav(last)], `${name}.wav`, { type: 'audio/wav' }));
+    try { await shareFiles(files); } catch (e) { problem('The take couldn\'t be saved. Try again.'); }
   }
 
   // ---- Past tries, kept on this device ----
@@ -362,6 +380,7 @@
   $('record').onclick = () => { if (recording) recording.stop(); else begin(); };
   $('again').onclick = () => { $('result').hidden = true; view.mark({}); view.colorNotes(new Map()); $('sheet').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('replay').onclick = replay;
+  $('save-take').onclick = saveTake;
   $('camera').onchange = cameraChanged;
   document.querySelectorAll('input[name=input]').forEach((i) => { i.onchange = inputChanged; });
   view.onBarClick((bar, shift) => {

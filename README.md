@@ -13,6 +13,7 @@ Pick one of four easy pieces (or open your own MusicXML file), choose the whole 
 - **Microphone:** hears both hands and chords, on this device.
 - **USB piano:** exact, in Chrome or Edge.
 - **Camera, optional:** looks down at the keys and works out which finger played each note.
+- **Save this take:** exports the sound and what the coach heard, to help improve it.
 - **No piano:** sample players, each with a different problem.
 
 Run `python -m http.server` in this folder and open `http://localhost:8000/coach/`. The microphone and camera need `localhost` or an https address.
