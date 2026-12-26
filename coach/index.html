@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Piano coach</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="camera.css">
+<link rel="stylesheet" href="coach.css">
+</head>
+<body>
+<main class="wide">
+  <header>
+    <h1>Piano coach</h1>
+    <p>Pick a piece, play it, and get one thing to work on next.</p>
+  </header>
+
+  <section aria-labelledby="pieces-title">
+    <h2 id="pieces-title">Pieces</h2>
+    <div class="pieces" id="pieces"></div>
+    <div class="row more">
+      <label class="file">Open a MusicXML file<input type="file" id="import" accept=".musicxml,.xml"></label>
+      <span class="muted">Your file stays on this device.</span>
+    </div>
+  </section>
+
+  <p id="message" class="card" role="alert"></p>
+
+  <div id="piece" class="stack big" hidden>
+    <section class="stack" aria-labelledby="title">
+      <div>
+        <h2 id="title"></h2>
+        <p class="muted" id="about"></p>
+      </div>
+      <div class="controls">
+        <label>From bar<select id="from"></select></label>
+        <label>To bar<select id="to"></select></label>
+        <label>Hands<select id="hands"><option value="both">Both hands</option><option value="right">Right hand</option><option value="left">Left hand</option></select></label>
+        <label>Speed<select id="speed"></select></label>
+        <button type="button" id="whole">Whole piece</button>
+        <button type="button" id="test">Test me on a part</button>
+      </div>
+      <p id="quiz" class="muted" role="status"></p>
+      <div id="sheet"></div>
+      <p class="muted">Tap a bar to choose it, then tap another to choose everything between them.</p>
+    </section>
+
+    <section class="stack" aria-label="Play">
+      <fieldset id="inputs">
+        <legend>How should I listen?</legend>
+        <div class="styles">
+          <label><input type="radio" name="input" value="mic" checked><span>Microphone<small id="mic-state"></small></span></label>
+          <label><input type="radio" name="input" value="midi"><span>USB piano<small id="midi-state"></small></span></label>
+          <label><input type="radio" name="input" value="demo"><span>No piano? Use a sample</span></label>
+        </div>
+      </fieldset>
+      <label id="demo-row" class="controls" hidden>Sample player<select id="demo"></select></label>
+      <label class="row"><input type="checkbox" id="camera"> Watch my fingers with a camera</label>
+      <div id="camera-panel"></div>
+      <div class="play">
+        <button type="button" id="hear">Hear it</button>
+        <button type="button" id="record">Play it</button>
+      </div>
+      <div class="meter" aria-hidden="true"><i id="level"></i></div>
+      <p id="status" class="muted" role="status"></p>
+    </section>
+
+    <section id="result" class="stack" aria-labelledby="tip-title" tabindex="-1" hidden>
+      <div class="card stack tip">
+        <h2 id="tip-title"></h2>
+        <p id="tip-text"></p>
+        <p id="tip-exercise"></p>
+        <div class="row">
+          <button type="button" id="practice"></button>
+          <button type="button" id="again">Same part again</button>
+          <button type="button" id="replay">Hear mine</button>
+        </div>
+      </div>
+      <ul class="skills" id="skills"></ul>
+      <details class="card">
+        <summary>In depth</summary>
+        <div class="stack" id="depth"></div>
+      </details>
+    </section>
+
+    <section id="past" hidden>
+      <h2>Your last tries</h2>
+      <ul class="plain card" id="history"></ul>
+    </section>
+  </div>
+
+  <footer class="muted">
+    <p>Sound and video are worked out on this device and are never uploaded. The advice and fingering haven't been checked by a piano teacher. If playing hurts, stop and ask a teacher or doctor.</p>
+    <p><a href="../index.html">Mic test pages</a> · <a href="https://github.com/ak2691/AI-Piano-Coach/blob/main/vendor/README.md">Credits</a></p>
+  </footer>
+</main>
+<script src="library.js"></script>
+<script src="score.js"></script>
+<script src="tips.js"></script>
+<script src="assess.js"></script>
+<script src="demo.js"></script>
+<script src="sheet.js"></script>
+<script src="play.js"></script>
+<script src="../recorder.js"></script>
+<script src="listen.js"></script>
+<script src="midi.js"></script>
+<script src="hands.js"></script>
+<script src="camera-setup.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

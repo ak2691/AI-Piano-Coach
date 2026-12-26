@@ -323,6 +323,18 @@ Don't claim the app replaces a teacher. It can't see posture or tension. The hon
 5. "In depth", section practice and comparing takes
 6. Put it online with sample performances
 
+### First version of the coach, built 2026-12-26
+
+Lives in `coach/`. It covers steps 1 to 5 above in a simple form, plus the camera, which was moved up from "later" at the author's request.
+
+- **Stack for now:** plain JavaScript with no server. Everything runs in the browser, so it can go on GitHub Pages. The React and Python stack above is still only proposed.
+- **Pieces:** Frère Jacques, Twinkle Twinkle, Ode to Joy and the first half of the Minuet in G. The Minuet was written out from memory, so check it against a published score.
+- **Microphone:** Spotify's Basic Pitch finds the notes. Our own code then measures loudness and length from the sound. Transkun and the other models listed above were not compared.
+- **No loudness check:** loud and quiet parts are only compared with each other inside one take.
+- **Camera:** the player lines up four corners with the keys. A finger that differs from the sheet is only a suggestion.
+- **Tips are pre-written.** The AI coach isn't connected, and no teacher has checked the tips or the fingering.
+- **Not tested yet:** a real person, piano, phone or overhead video. The scoring was tested on performances made by our own code, which are tidier than real ones.
+
 ## Similar products
 
 **ROLI AI Music Coach** ([video](https://www.youtube.com/watch?v=zrYpXCfVhRE), [page](https://roli.com/campaign/ai-music-coach), checked 2026-12-23):

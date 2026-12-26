@@ -4,7 +4,28 @@ A piano coach that works with the piano you already own and teaches you to play 
 
 Most piano apps check whether you hit the right notes. This one listens to *how* you play (articulation, dynamics, voicing, phrasing), picks the one thing most worth fixing, and lets you hear the difference.
 
-**Status (2026-12-24):** still designing. The only code is a small test page that checks whether a phone's microphone can hear *how* a melody is played.
+**Status (2026-12-26):** a first working version of the coach is in `coach/`. It has been tested with computer-made performances, not yet with a person at a piano.
+
+## The coach
+
+Pick one of four easy pieces (or open your own MusicXML file), choose the whole piece, some bars or one hand, or press **Test me on a part**. Play it, and the coach gives one tip, a line on each skill, and details if you want them: notes, rhythm, short and smooth notes, loud and quiet, tune over left hand, and fingers.
+
+- **Microphone:** hears both hands and chords, on this device.
+- **USB piano:** exact, in Chrome or Edge.
+- **Camera, optional:** looks down at the keys and works out which finger played each note.
+- **No piano:** sample players, each with a different problem.
+
+Run `python -m http.server` in this folder and open `http://localhost:8000/coach/`. The microphone and camera need `localhost` or an https address.
+
+- `coach/app.js`: the page
+- `coach/score.js`, `library.js`, `pieces/`: reads the sheet music. `node tools/score/make-pieces.js` writes the built-in pieces
+- `coach/sheet.js`, `play.js`: draw and play the music
+- `coach/listen.js`, `midi.js`: turn a microphone or USB piano into notes
+- `coach/hands.js`, `camera-setup.js`: find the fingers and match them to notes
+- `coach/assess.js`, `tips.js`: compare the playing with the sheet music and choose the advice
+- `coach/demo.js`: the sample players, also used to test the scoring
+- `vendor/`: other people's libraries, models and piano sounds, with their licenses
+- `docs/mvp-contract.md`: what each part passes to the next
 
 ## Mic test page
 

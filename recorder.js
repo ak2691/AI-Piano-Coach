@@ -54,6 +54,9 @@
         let peak = 0;
         for (let i = 0; i < chunk.length; i++) peak = Math.max(peak, Math.abs(chunk[i]));
         rec.peak = Math.max(peak, rec.peak * 0.97);
+        // When the first sample was heard. Chunks can arrive late but never early, so the
+        // earliest answer is the best one.
+        rec.startedAt = Math.min(rec.startedAt, performance.now() - (count / context.sampleRate) * 1000);
       };
       const source = context.createMediaStreamSource(stream);
       let tap;
@@ -73,6 +76,7 @@
       const settings = track.getSettings ? track.getSettings() : {};
       const rec = {
         peak: 0,
+        startedAt: Infinity,
         autoVolume: settings.autoGainControl,
         seconds: () => count / context.sampleRate,
         async stop() {
