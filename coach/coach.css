@@ -28,6 +28,8 @@
 #depth ul { margin: 4px 0 0; padding-left: 1.2em; }
 .note { display: grid; gap: 4px; }
 .note input { font: inherit; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+.copied { font: .85rem/1.4 ui-monospace, monospace; width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+#hands .styles { grid-template-columns: repeat(3, 1fr); }
 #history { padding: 6px 14px; }
 #history li { padding: 8px 0; border-top: 1px solid var(--grid); }
 #history li:first-child { border-top: 0; }

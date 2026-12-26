@@ -2,71 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Piano mic test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano coach</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<meta http-equiv="refresh" content="0; url=coach/">
 </head>
-<body>
-<main>
-  <header>
-    <h1>Piano mic test</h1>
-    <p>Play the tune the way it's marked, then get a general idea of how the loudness and touch came across.</p>
-    <p class="muted">Next test: <a href="two-hands.html">both hands together</a>. Or try <a href="coach/index.html">the piano coach</a>.</p>
-  </header>
-
-  <details class="card" id="how">
-    <summary>How to test</summary>
-    <ol>
-      <li>Put the phone near the piano and leave it in that spot.</li>
-      <li>Keep the piano's volume the same for every take.</li>
-      <li>Record the whole tune <strong>all quiet</strong>, then <strong>all loud</strong>. This teaches the page your range. Do it again if the phone moves.</li>
-      <li>Then play the <strong>marked tune</strong>, one note at a time, with no pedal.</li>
-    </ol>
-    <p class="muted" style="margin-top:8px"><b>pp</b> is very quiet, <b>mf</b> is medium, <b>ff</b> is very loud. Each lasts until the next one. A dot means short, about half the written length or less, and you still wait before the next note. On the two-beat G, let go after about one beat or sooner. A curved line means smooth, with no gaps between those notes.</p>
-    <p class="muted" style="margin-top:8px">Tune: C D E C, C D E C, E F G, E F G (Frère Jacques).</p>
-  </details>
-
-  <div class="tabs" role="group" aria-label="Choose a test">
-    <button type="button" id="tab-marked">Marked tune</button>
-    <button type="button" id="tab-styles">Compare styles</button>
-  </div>
-
-  <section class="stack" id="music">
-    <div class="card" id="sheet"></div>
-    <div class="row">
-      <button type="button" id="new-marks">New markings</button>
-      <label class="row"><span class="muted">Change</span>
-        <select id="changing"><option value="bars">every bar</option><option value="notes">within bars</option></select>
-      </label>
-    </div>
-  </section>
-
-  <section class="stack" aria-label="Record">
-    <fieldset id="styles"><legend>What will you play?</legend><div class="styles"></div></fieldset>
-    <button id="record" type="button">Record</button>
-    <div class="meter" aria-hidden="true"><i id="level"></i></div>
-    <p id="status" class="muted" role="status">Recordings stay on this phone.</p>
-    <p id="message" class="card" role="alert"></p>
-  </section>
-
-  <section id="latest" hidden><h2>This take</h2><div class="card stack" id="take"></div></section>
-
-  <section id="compare">
-    <h2>Can it hear the difference?</h2>
-    <div class="stack" id="checks"></div>
-  </section>
-
-  <section id="saved" hidden>
-    <h2>Your takes</h2>
-    <div class="card" id="list"></div>
-    <div class="row" style="margin-top:12px"><button type="button" id="copy">Copy results as text</button></div>
-  </section>
-</main>
-<script src="analysis.js"></script>
-<script src="tune.js"></script>
-<script src="sheet.js"></script>
-<script src="recorder.js"></script>
-<script src="app.js"></script>
-</body>
+<body><p><a href="coach/">Open the piano coach</a></p></body>
 </html>

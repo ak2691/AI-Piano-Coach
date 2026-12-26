@@ -42,7 +42,9 @@
   const say = (text) => { if ($('status').textContent !== text) $('status').textContent = text; };
   const problem = (text) => { $('message').textContent = text || ''; };
   const input = () => document.querySelector('input[name=input]:checked').value;
-  const part = () => section(score, { fromBar: Number($('from').value), toBar: Number($('to').value), hands: $('hands').value });
+  const hand = () => document.querySelector('input[name=hand]:checked').value;
+  const setHand = (value) => { document.querySelector(`input[name=hand][value=${value}]`).checked = true; };
+  const part = () => section(score, { fromBar: Number($('from').value), toBar: Number($('to').value), hands: hand() });
   const bpm = () => Math.round(score.tempo * Number($('speed').value));
   const bars = (a, b) => (a === b ? `bar ${a}` : `bars ${a} to ${b}`);
   const handWords = { both: '', right: ', right hand', left: ', left hand' };
@@ -51,7 +53,7 @@
   function choose({ fromBar, toBar, hands, speed }) {
     $('from').value = Math.min(fromBar, toBar);
     $('to').value = Math.max(fromBar, toBar);
-    if (hands) $('hands').value = hands;
+    if (hands) setHand(hands);
     if (speed) {
       const options = [...$('speed').options].map((o) => Number(o.value));
       $('speed').value = options.reduce((a, b) => (Math.abs(b - speed) < Math.abs(a - speed) ? b : a));
@@ -86,8 +88,12 @@
       $('title').textContent = title || score.title;
       $('about').textContent = credit || [score.composer, score.credit, ...score.warnings].filter(Boolean).join('. ').replace(/\.\./g, '.');
       for (const which of ['from', 'to']) $(which).replaceChildren(...score.bars.map((b) => el('option', { value: b.number, textContent: b.number })));
-      $('hands').value = 'both';
-      for (const o of $('hands').options) o.disabled = o.value !== 'both' && !score.notes.some((n) => n.hand === o.value);
+      setHand('both');
+      for (const o of document.querySelectorAll('input[name=hand]')) {
+        const none = o.value !== 'both' && !score.notes.some((n) => n.hand === o.value);
+        o.dataset.none = String(none);
+        o.disabled = none;
+      }
       $('speed').replaceChildren(...[0.5, 0.6, 0.7, 0.8, 0.9, 1].map((s) => el('option', { value: s, textContent: s === 1 ? 'Written speed' : `${Math.round(s * 100)}%` })));
       $('speed').value = 0.7;
       $('result').hidden = true;
@@ -125,7 +131,7 @@
 
   // ---- Playing and recording ----
   function lock(on) {
-    document.querySelectorAll('#pieces button, #import, .controls select, .controls button, #inputs input, #camera, #demo, #hear, .tip button, #save-take').forEach((n) => { n.disabled = on; });
+    document.querySelectorAll('#pieces button, #import, .controls select, .controls button, #hands input, #inputs input, #camera, #demo, #hear, .tip button, #save button').forEach((n) => { n.disabled = on || n.dataset.none === 'true'; });
     $('sheet').classList.toggle('busy', on);
   }
 
@@ -272,6 +278,7 @@
     // Takes the coach couldn't follow can be saved too. They're the most useful for fixing it.
     $('save').hidden = take.performance.source === 'demo';
     $('note').value = '';
+    $('copied').hidden = true;
     say('');
     problem((take.performance.warnings || []).join(' '));
     if (!report.ok) {
@@ -307,6 +314,54 @@
     $('result').focus({ preventScroll: true });
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (take.performance.source !== 'demo') remember({ time: Date.now(), part: `${bars(now.fromBar, now.toBar)}${handWords[now.hands]}`, tip: tip.title, bars: tip.bars });
+  }
+
+  // How strong the recording was, in dB below the loudest a file can hold.
+  function levels(pcm, sampleRate) {
+    const size = Math.round(sampleRate / 20);
+    const db = (x) => Math.round(20 * Math.log10(x / 32768 + 1e-6));
+    const frames = [];
+    let peak = 0;
+    for (let i = 0; i + size <= pcm.length; i += size) {
+      let sum = 0;
+      for (let j = i; j < i + size; j++) { sum += pcm[j] * pcm[j]; peak = Math.max(peak, Math.abs(pcm[j])); }
+      frames.push(Math.sqrt(sum / size));
+    }
+    if (!frames.length) return 'too short to measure';
+    frames.sort((a, b) => a - b);
+    const at = (share) => db(frames[Math.floor(share * (frames.length - 1))]);
+    return `peak ${db(peak)} dB, loud parts ${at(0.95)} dB, quietest parts ${at(0.05)} dB`;
+  }
+
+  // The take in short lines, to paste into a message.
+  function takeText() {
+    const { pcm, sampleRate, autoVolume, performance: heard, report, time, title, bpm: speed, part: p } = last;
+    const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const lines = ['Piano coach take', `Note: ${$('note').value.trim() || 'none'}`, `${title}, ${bars(p.fromBar, p.toBar)}, ${p.hands === 'both' ? 'hands as written' : `${p.hands} hand`}, set to ${speed} beats a minute`,
+      `${time.toISOString()}, ${navigator.userAgent}`,
+      pcm ? `Microphone: ${levels(pcm, sampleRate)}, ${sampleRate} Hz, automatic volume ${autoVolume === undefined ? 'unknown' : autoVolume ? 'on' : 'off'}` : 'USB piano',
+      ...(heard.warnings || []).map((w) => `Warning: ${w}`)];
+    if (report.ok) {
+      lines.push(`Tip: ${report.tip.title}${report.tip.bars.length ? ` (bars ${report.tip.bars.join(', ')})` : ''}`, `Played at ${report.tempo.bpm} beats a minute`);
+      for (const [k, name] of Object.entries(SKILLS)) lines.push(`${name}: ${SIGN_WORDS[report.skills[k].result]}. ${[`${report.skills[k].text}.`, ...report.skills[k].detail].join(' ')}`);
+    } else lines.push(`Not followed: ${report.reason}`);
+    lines.push(`Heard ${heard.notes.length} notes (name@start length loudness, ? means unsure):`,
+      heard.notes.map((n) => `${NAMES[n.midi % 12]}${Math.floor(n.midi / 12) - 1}@${n.start.toFixed(2)} ${(n.end - n.start).toFixed(2)}s ${Math.round(n.loudness)}dB${n.sure === false || n.sure < 0.5 ? '?' : ''}`).join(' | '));
+    return lines.join('\n');
+  }
+
+  async function copyTake() {
+    const text = takeText();
+    try {
+      await navigator.clipboard.writeText(text);
+      $('copy-take').textContent = 'Copied';
+      setTimeout(() => { $('copy-take').textContent = 'Copy as text'; }, 2000);
+    } catch (e) {
+      // Some browsers block copying, so show the text to copy by hand.
+      $('copied').value = text;
+      $('copied').hidden = false;
+      $('copied').select();
+    }
   }
 
   // A sound file, and a text file with everything the coach worked out from it.
@@ -381,6 +436,7 @@
   $('again').onclick = () => { $('result').hidden = true; view.mark({}); view.colorNotes(new Map()); $('sheet').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('replay').onclick = replay;
   $('save-take').onclick = saveTake;
+  $('copy-take').onclick = copyTake;
   $('camera').onchange = cameraChanged;
   document.querySelectorAll('input[name=input]').forEach((i) => { i.onchange = inputChanged; });
   view.onBarClick((bar, shift) => {

@@ -13,7 +13,7 @@ Pick one of four easy pieces (or open your own MusicXML file), choose the whole 
 - **Microphone:** hears both hands and chords, on this device.
 - **USB piano:** exact, in Chrome or Edge.
 - **Camera, optional:** looks down at the keys and works out which finger played each note.
-- **Save this take:** exports the sound and what the coach heard, to help improve it.
+- **Share this take:** copy what the coach heard as text, or save the sound, to help improve it.
 - **No piano:** sample players, each with a different problem.
 
 Run `python -m http.server` in this folder and open `http://localhost:8000/coach/`. The microphone and camera need `localhost` or an https address.
@@ -32,7 +32,7 @@ Run `python -m http.server` in this folder and open `http://localhost:8000/coach
 
 Record a short tune all quiet and all loud, so the page learns your range. Then play it with random loudness and touch markings, and get a short comment on each bar. A second view compares whole takes played in different styles. Takes are saved in the browser and are not uploaded.
 
-- `index.html` and `app.js`: the page
+- `mic-test.html` and `app.js`: the page (`index.html` opens the coach)
 - `recorder.js` and `style.css`: recording, saving and the look, shared with the page below
 - `analysis.js`: turns the sound into notes, loudness and length
 - `tune.js`: finds the tune among the sounds, makes the markings and judges the notes
@@ -41,7 +41,7 @@ Record a short tune all quiet and all loud, so the page learns your range. Then 
 
 ### Both hands test
 
-`two-hands.html` shows a short two-hand piece with chords, staccato, slurs, an accent, a crescendo and a decrescendo. It records six takes to send to a computer, to find out whether a transcription model can hear them. It doesn't give feedback yet.
+`mic-test-two-hands.html` shows a short two-hand piece with chords, staccato, slurs, an accent, a crescendo and a decrescendo. It records six takes to send to a computer, to find out whether a transcription model can hear them. It doesn't give feedback yet.
 
 - `two-hands.js`: the page
 - `piece.js`: every note and marking in the piece, and the takes to record

@@ -36,7 +36,6 @@
       <div class="controls">
         <label>From bar<select id="from"></select></label>
         <label>To bar<select id="to"></select></label>
-        <label>Hands<select id="hands"><option value="both">Both hands</option><option value="right">Right hand</option><option value="left">Left hand</option></select></label>
         <label>Speed<select id="speed"></select></label>
         <button type="button" id="whole">Whole piece</button>
         <button type="button" id="test">Test me on a part</button>
@@ -47,6 +46,14 @@
     </section>
 
     <section class="stack" aria-label="Play">
+      <fieldset id="hands">
+        <legend>Which hands will you play?</legend>
+        <div class="styles">
+          <label><input type="radio" name="hand" value="both" checked><span>As written</span></label>
+          <label><input type="radio" name="hand" value="right"><span>Right only</span></label>
+          <label><input type="radio" name="hand" value="left"><span>Left only</span></label>
+        </div>
+      </fieldset>
       <fieldset id="inputs">
         <legend>How should I listen?</legend>
         <div class="styles">
@@ -85,11 +92,12 @@
     </section>
 
     <section id="save" class="card stack" aria-labelledby="save-title" hidden>
-      <h2 id="save-title">Save this take</h2>
+      <h2 id="save-title">Share this take</h2>
       <label class="note">What did you play, and where was the phone? (optional)
         <input type="text" id="note" maxlength="300" placeholder="Played well, phone on the music stand"></label>
-      <div class="row"><button type="button" id="save-take">Save this take</button></div>
-      <p class="muted">Saves the sound and a text file with your note, what the coach heard and your browser type. Nothing is sent unless you share it. A new take replaces this one.</p>
+      <div class="row"><button type="button" id="copy-take">Copy as text</button><button type="button" id="save-take">Save the sound</button></div>
+      <textarea id="copied" class="copied" rows="8" readonly aria-label="This take as text" hidden></textarea>
+      <p class="muted">The text has your note, every note the coach heard, how loud the recording was, what the coach said and your browser type. Saving the sound adds the recording too. Nothing is sent unless you share it. A new take replaces this one.</p>
     </section>
 
     <section id="past" hidden>
@@ -100,7 +108,7 @@
 
   <footer class="muted">
     <p>Sound and video are worked out on this device and are never uploaded. The advice and fingering haven't been checked by a piano teacher. If playing hurts, stop and ask a teacher or doctor.</p>
-    <p><a href="../index.html">Mic test pages</a> · <a href="https://github.com/ak2691/AI-Piano-Coach/blob/main/vendor/README.md">Credits</a></p>
+    <p><a href="https://github.com/ak2691/AI-Piano-Coach/blob/main/vendor/README.md">Credits</a></p>
   </footer>
 </main>
 <script src="library.js"></script>

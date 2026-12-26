@@ -74,7 +74,7 @@ async function main() {
       await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
       await shot('phone-dark');
       await page.click('#practice');
-      console.log('practice', await page.evaluate(() => [from.value, to.value, hands.value, speed.value]));
+      console.log('practice', await page.evaluate(() => [from.value, to.value, document.querySelector('input[name=hand]:checked').value, speed.value]));
       await page.click('#test');
       console.log('test', await page.evaluate(() => document.getElementById('quiz').textContent));
       await page.click('#hear');
@@ -112,6 +112,18 @@ async function main() {
       const client = await page.createCDPSession();
       await client.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: path.resolve(OUT, 'saved') });
       await page.type('#note', 'Test note');
+      // Copying is refused, so the text has to appear on the page instead.
+      await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('blocked')); });
+      await page.click('#copy-take');
+      await pause(300);
+      console.log('text\n' + await page.evaluate(() => (copied.hidden ? 'NOT SHOWN' : copied.value)));
+      await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.clip = t; }; });
+      await page.click('#copy-take');
+      await pause(300);
+      console.log('copied', await page.evaluate(() => [window.clip === copied.value, document.getElementById('copy-take').textContent]));
+      await page.setViewport({ width: 375, height: 800 });
+      await pause(500);
+      await shot('phone-result');
       // Nobody can press the share window here, so note what it was offered and refuse it.
       await page.evaluate(() => {
         const allowed = navigator.canShare && navigator.canShare.bind(navigator);
