@@ -46,7 +46,8 @@ function loadSample(dir, name, layer) {
 // notes: [{ midi, start, end, loudness }] in seconds and dB (about -36 soft to -12 loud).
 // loudness is the level of the note's first moments, so the right answer is exact.
 // options: sampleRate, samplesDir, seconds, gain (dB), echo (room sound compared to direct, 0..1), echoSeconds,
-//          noise (dB level, or null), phone (small microphone: little bass), lead (s of pure zeros), seed
+//          noise (dB level, or null), phone (small microphone: little bass), lead (s of pure zeros), seed,
+//          thump (dB level of the knock a phone on the music stand feels as each key lands)
 function render(notes, options = {}) {
   const dir = options.samplesDir || process.env.PIANO_SAMPLES;
   if (!dir) throw new Error('Set PIANO_SAMPLES to the folder of piano samples.');
@@ -103,6 +104,16 @@ function render(notes, options = {}) {
     const b = 1 - Math.exp((-2 * Math.PI * 7000) / RATE);
     let y = 0;
     for (let i = 0; i < out.length; i++) { y += b * (out[i] - y); out[i] = y; }
+  }
+  if (options.thump !== undefined) {
+    const size = 1.41 * 10 ** (options.thump / 20);
+    for (const note of notes) {
+      const first = Math.round(note.start * RATE);
+      const turn = (2 * Math.PI * (84 + ((note.midi * 7) % 16))) / RATE;
+      for (let i = 0; i < 0.25 * RATE && first + i < out.length; i++) {
+        out[first + i] += size * Math.sin(turn * i) * Math.exp(-i / (0.06 * RATE)) * Math.min(1, i / (0.003 * RATE));
+      }
+    }
   }
   if (options.noise !== undefined && options.noise !== null) {
     // Room noise: half plain hiss, half rumble.

@@ -333,7 +333,8 @@ Lives in `coach/`. It covers steps 1 to 5 above in a simple form, plus the camer
 - **No loudness check:** loud and quiet parts are only compared with each other inside one take.
 - **Camera:** the player lines up four corners with the keys. A finger that differs from the sheet is only a suggestion.
 - **Tips are pre-written.** The AI coach isn't connected, and no teacher has checked the tips or the fingering.
-- **Not tested yet:** a real person, piano, phone or overhead video. The scoring was tested on performances made by our own code, which are tidier than real ones.
+- **First phone tests, 2026-12-26:** worked next to the piano's speaker. On the music stand it missed notes that were played, mostly in chords, and heard very low notes that weren't. Adding a low thump to each key press in a simulation caused the same mistakes, so sound below the piece's lowest note is now removed. This hasn't been checked on a real recording from the stand.
+- **Not tested yet:** overhead video. The scoring was tested on performances made by our own code, which are tidier than real ones.
 
 ## Similar products
 

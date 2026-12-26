@@ -16,7 +16,7 @@ const { PIECES } = require('../../coach/library.js');
 const ROOT = path.join(__dirname, '../..');
 const [sound = 'room', seedText = '1', only, save, folder] = process.argv.slice(2);
 const seed = Number(seedText);
-const SOUNDS = { clean: {}, room: { echo: 0.25, noise: -62 }, phone: { echo: 0.25, noise: -52, phone: true } };
+const SOUNDS = { clean: {}, room: { echo: 0.25, noise: -62 }, phone: { echo: 0.25, noise: -52, phone: true }, stand: { echo: 0.25, noise: -35, thump: 0, gain: -25 } };
 const FAULTS = {
   good: null, 'flat-dynamics': ['dynamics'], 'left-too-loud': ['voicing'], 'staccato-too-long': ['articulation'],
   'legato-gaps': ['articulation'], 'uneven-rhythm': ['rhythm'], 'missed-notes': ['notes'], 'wrong-note': ['notes'],

@@ -35,6 +35,29 @@
     return s[Math.round((s.length - 1) * p)];
   }
 
+  // ---- Thumps ----
+  // On a music stand the phone also feels each key land, as a low thump. The network hears it as a
+  // very low note and gives it the overtones of the real ones, so sound below the piece is removed.
+  function cutLow(samples, sampleRate, lowestMidi) {
+    const out = Float32Array.from(samples);
+    const turn = (2 * Math.PI * 0.78 * 440 * 2 ** ((lowestMidi - 69) / 12)) / sampleRate;
+    const cos = Math.cos(turn);
+    for (const q of [0.541, 1.307]) {        // two gentle filters that together make one steep, even one
+      const alpha = Math.sin(turn) / (2 * q);
+      let x1 = 0;
+      let x2 = 0;
+      let y1 = 0;
+      let y2 = 0;
+      for (let i = 0; i < out.length; i++) {
+        const x = out[i];
+        const y = (((1 + cos) / 2) * (x - 2 * x1 + x2) + 2 * cos * y1 - (1 - alpha) * y2) / (1 + alpha);
+        x2 = x1; x1 = x; y2 = y1; y1 = y;
+        out[i] = y;
+      }
+    }
+    return out;
+  }
+
   // ---- Sample rate ----
   // Changes the sample rate, first removing the high sounds the new rate can't hold,
   // which would otherwise fold down and look like notes. Times stay the same.
@@ -504,7 +527,8 @@
   async function transcribe(samples, sampleRate, { expected = null, onProgress = () => {}, debug } = {}) {
     if (!loading) throw new Error('Call load() first.');
     const { tf, model } = await loading;
-    const audio = resample(samples, sampleRate, RATE);
+    let audio = resample(samples, sampleRate, RATE);
+    if (expected && expected.length) audio = cutLow(audio, RATE, Math.min(...expected));
     let result = { notes: [], noiseDb: -140, loudDb: -140 };
     if (audio.some((x) => Math.abs(x) > 1e-5)) {
       const heard = await hear(audio, (input) => runWindow(tf, model, input), (p) => onProgress(p * 0.9));
@@ -519,7 +543,7 @@
     };
   }
 
-  const api = { load, transcribe, resample, hear, decode, RATE, WINDOW, KEYS };
+  const api = { load, transcribe, resample, cutLow, hear, decode, RATE, WINDOW, KEYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PianoListen = api;
 })(typeof self !== 'undefined' ? self : this);

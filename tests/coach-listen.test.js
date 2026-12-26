@@ -2,7 +2,7 @@
 // for by a list of what it would say. tools/listen/measure.js checks the real thing in Chrome.
 const test = require('node:test');
 const assert = require('node:assert');
-const { resample, hear, decode, transcribe, RATE, WINDOW, KEYS } = require('../coach/listen.js');
+const { resample, cutLow, hear, decode, transcribe, RATE, WINDOW, KEYS } = require('../coach/listen.js');
 
 const HOP = 256;
 const freqOf = (midi) => 440 * 2 ** ((midi - 69) / 12);
@@ -145,6 +145,17 @@ test('silence, very short takes and noise give no notes', () => {
   const noise = sound([], 2);
   noise.fill(0, 0, RATE);
   assert.deepStrictEqual(decode(noise, answers([{ midi: 60, start: 1, end: 1.1, on: 0.5, ring: 0.2 }], 2)).notes, []);
+});
+
+test('sound below the piece is removed and its lowest note is kept', () => {
+  const change = (freq) => {
+    const x = Float32Array.from({ length: RATE }, (_, i) => Math.sin((2 * Math.PI * freq * i) / RATE));
+    const size = (s) => Math.sqrt(s.slice(RATE / 2).reduce((sum, v) => sum + v * v, 0));
+    return 20 * Math.log10(size(cutLow(x, RATE, 48)) / size(x));
+  };
+  assert.ok(Math.abs(change(130.8)) < 1, 'C3, the lowest note');
+  assert.ok(Math.abs(change(440)) < 0.1, 'a higher note');
+  assert.ok(change(60) < -15, 'a low thump');
 });
 
 test('transcribing before loading is refused', async () => {
