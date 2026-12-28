@@ -348,8 +348,8 @@
       lines.push(`Tip: ${report.tip.title}${report.tip.bars.length ? ` (bars ${report.tip.bars.join(', ')})` : ''}`, `Played at ${report.tempo.bpm} beats a minute`);
       for (const [k, name] of Object.entries(SKILLS)) lines.push(`${name}: ${SIGN_WORDS[report.skills[k].result]}. ${[`${report.skills[k].text}.`, ...report.skills[k].detail].join(' ')}`);
     } else lines.push(`Not followed: ${report.reason}`);
-    lines.push(`Heard ${heard.notes.length} notes (name@start length loudness, ? means unsure):`,
-      heard.notes.map((n) => `${NAMES[n.midi % 12]}${Math.floor(n.midi / 12) - 1}@${n.start.toFixed(2)} ${(n.end - n.start).toFixed(2)}s ${Math.round(n.loudness)}dB${n.sure === false || n.sure < 0.5 ? '?' : ''}`).join(' | '));
+    lines.push(`Heard ${heard.notes.length} notes (name@start length loudness, ? means unsure, ~ means the length is unsure):`,
+      heard.notes.map((n) => `${NAMES[n.midi % 12]}${Math.floor(n.midi / 12) - 1}@${n.start.toFixed(2)} ${(n.end - n.start).toFixed(2)}s${n.endSure === false ? '~' : ''} ${Math.round(n.loudness)}dB${n.sure === false || n.sure < 0.5 ? '?' : ''}`).join(' | '));
     return lines.join('\n');
   }
 

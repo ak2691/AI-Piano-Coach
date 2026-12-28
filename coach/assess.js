@@ -14,6 +14,8 @@
   const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   const uniq = (list) => [...new Set(list)].sort((a, b) => a - b);
 
+  const KEY_NAMES = ['C', 'C sharp', 'D', 'E flat', 'E', 'F', 'F sharp', 'G', 'A flat', 'A', 'B flat', 'B'];
+
   // ---- Matching ----
   const CHORD = 0.09;          // starts this close together are one chord
   const MISSED = 0.7;          // cost of a written note nobody heard
@@ -268,7 +270,7 @@
 
     for (const r of rows.filter((x) => x.n.accent)) {
       const around = rows.filter((o) => o.n.hand === r.n.hand && !o.n.accent && Math.abs(o.n.at - r.n.at) <= 2).map((o) => o.loud);
-      if (around.length >= 2) detail.push(r.loud - median(around) >= 1.5 ? `The accent in bar ${r.n.bar} stood out.` : `The accent in bar ${r.n.bar} could stand out a little more.`);
+      if (around.length >= 2) detail.push(r.loud - median(around) >= 1.5 ? `The accent in bar ${r.n.bar} stood out.` : `The accent in bar ${r.n.bar} could stand out a little more. That's the small > by one note: play it a bit stronger than its neighbors.`);
     }
     if (!possible) return skill('dynamics', 'none', detail);
     if (!checked) return skill('dynamics', 'unsure', detail);
@@ -389,11 +391,25 @@
     const rights = judged.filter((n) => results.get(n.id).status === 'right');
     // Sounds that aren't in the music. Faint overtones from a microphone aren't the player's.
     const chordOf = new Map(played.flatMap((c, j) => c.notes.map((n) => [n.index, j])));
+    const lowest = Math.min(...section.notes.map((n) => n.midi));
+    const finished = played[path[path.length - 1].j].time + found.beat;
+    // Three sounds a microphone picks up that aren't extra keys, all seen in real takes.
+    const notPlayed = (n) => {
+      const short = n.end - n.start < 0.2;
+      if (short && n.start > finished) return true;               // the tap on Stop
+      if (short && n.midi < lowest - 2) return true;              // the thump of a key landing
+      return section.notes.some((w) => {                          // a held note heard a second time
+        const r = results.get(w.id);
+        if (w.midi !== n.midi || r.status !== 'right') return false;
+        const since = n.start - heard[r.played].start;
+        return since > 0 && since < 0.9 * w.beats * found.beat;
+      });
+    };
     const extras = heard.map((n, index) => ({ ...n, index })).filter((n) => {
       if (used.has(n.index)) return false;
       if (!mic) return true;
       const overtone = heard.some((o) => o !== n && Math.abs(o.start - n.start) < 0.15 && [12, 19, 24, 28].includes(n.midi - o.midi));
-      return n.sure >= 0.5 && !overtone;
+      return n.sure >= 0.5 && !overtone && !notPlayed(n);
     }).map((n) => {
       const near = path.reduce((a, b) => (Math.abs(b.j - chordOf.get(n.index)) < Math.abs(a.j - chordOf.get(n.index)) ? b : a));
       return { index: n.index, midi: n.midi, bar: barOf(near.i) };
@@ -422,7 +438,8 @@
       noteDetail.push(r.status === 'wrong' ? `Bar ${n.bar}: I heard a different key instead of ${label(n)}.` : `Bar ${n.bar}: I didn't hear ${label(n)}.`);
     }
     if (wrongNotes.length > 6) noteDetail.push(`And ${wrongNotes.length - 6} more.`);
-    if (strayExtras.length) noteDetail.push(`Extra notes in ${barList(strayExtras.map((e) => e.bar))}.`);
+    for (const e of strayExtras.slice(0, 3)) noteDetail.push(`Bar ${e.bar}: I also heard ${KEY_NAMES[e.midi % 12]}, which isn't written there.`);
+    if (strayExtras.length > 3) noteDetail.push(`And ${strayExtras.length - 3} more extra notes.`);
     if (restart) noteDetail.push('You went back over a part, which is fine. I judged the last time through.');
     if (stopped !== null) noteDetail.push(`You stopped in bar ${stopped}, so I only judged up to there.`);
     if (began !== null) noteDetail.push(`You started in bar ${began}, so I judged from there.`);
